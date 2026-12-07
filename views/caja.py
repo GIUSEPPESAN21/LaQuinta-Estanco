@@ -10,7 +10,7 @@ from views.contexto import Ctx, con_pesos, cop, ejecutar
 
 
 def render(ctx: Ctx) -> None:
-    st.title("Cuadre de caja")
+    st.title("Cuadre de caja", anchor=False)
     hoy = local_date(now_utc())
     dia = st.date_input("Día", value=hoy, max_value=hoy, format="DD/MM/YYYY")
     r = caja.resumen_dia(ctx.store.tabla(schema.VENTAS), dia)
@@ -31,7 +31,7 @@ def render(ctx: Ctx) -> None:
         f = ya.iloc[0]
         st.success(f"La caja de este día ya se cerró. Diferencia: {cop(int(f['diferencia']))}.")
     else:
-        st.subheader("Cerrar la caja")
+        st.subheader("Cerrar la caja", anchor=False)
         with st.form("cierre"):
             a, b = st.columns(2)
             base_txt = a.text_input("Base con la que abrió (sencillo)", value=ctx.cfg.get("caja.base_inicial", "0"))
@@ -54,7 +54,7 @@ def render(ctx: Ctx) -> None:
             st.rerun()
 
     if not cierres.empty:
-        st.subheader("Cierres anteriores")
+        st.subheader("Cierres anteriores", anchor=False)
         st.dataframe(
             con_pesos(cierres.sort_values("fecha_local", ascending=False)[
                 ["fecha_local", "base_inicial", "ventas_efectivo", "efectivo_esperado", "efectivo_contado",

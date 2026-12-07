@@ -14,13 +14,10 @@ from core.inventario import (
     crear_productos_lote,
     editar_producto,
     etiqueta,
-    pedido_sugerido,
     registrar_entrada,
-    stock_por_sku,
-    tabla_inventario,
 )
 from core.money import DineroInvalidoError, parse_pesos
-from views.contexto import Ctx, con_pesos, cop, ejecutar
+from views.contexto import Ctx, con_pesos, cop, ejecutar, inventario, pedido, stock
 
 
 def _excel(df: pd.DataFrame, hoja: str) -> bytes:
@@ -51,7 +48,7 @@ def _selector(ctx: Ctx, key: str, solo_activos: bool = True):
 
 
 def render(ctx: Ctx) -> None:
-    st.title("Inventario")
+    st.title("Inventario", anchor=False)
     t = st.tabs(["Existencias", "Qué pedir", "Entrada de mercancía", "Ajuste por conteo", "Nuevo producto",
                  "Editar producto", "Carga masiva"])
     with t[0]:
@@ -71,8 +68,8 @@ def render(ctx: Ctx) -> None:
 
 
 def _existencias(ctx: Ctx) -> None:
-    inv = tabla_inventario(ctx.store.tabla(schema.PRODUCTOS), ctx.store.tabla(schema.MOVIMIENTOS))
-    c1, c2, c3, c4 = st.columns(4)
+    inv = inventario(ctx)
+    c1, c2, c3, c4 = st.columns([1, 1.4, 1, 1])
     c1.metric("Productos activos", len(inv), border=True)
     c2.metric("Valor del inventario (a costo)", cop(int(inv["valor_costo"].sum())), border=True)
     c3.metric("Bajo el mínimo", int((inv["estado"] == "Bajo mínimo").sum()), border=True)
@@ -113,20 +110,20 @@ def _existencias(ctx: Ctx) -> None:
             "codigo_barras": "Código de barras",
         },
     )
-    st.download_button("Descargar inventario en Excel", _excel(vista[cols], "inventario"), "inventario.xlsx",
+    st.download_button("Descargar inventario en Excel", lambda: _excel(vista[cols], "inventario"), "inventario.xlsx",
                        icon=":material/download:")
 
 
 def _pedido(ctx: Ctx) -> None:
     st.caption("Sugerido = stock mínimo + venta diaria promedio de los últimos 14 días × 7 días de cobertura, "
                "menos lo que hay.")
-    pedido = pedido_sugerido(ctx.store.tabla(schema.PRODUCTOS), ctx.store.tabla(schema.MOVIMIENTOS))
-    if pedido.empty:
+    ped = pedido(ctx)
+    if ped.empty:
         st.success("No hay nada que pedir por ahora.")
         return
-    st.metric("Costo aproximado del pedido", cop(int(pedido["costo_estimado"].sum())))
+    st.metric("Costo aproximado del pedido", cop(int(ped["costo_estimado"].sum())))
     st.dataframe(
-        con_pesos(pedido, "costo_estimado"),
+        con_pesos(ped, "costo_estimado"),
         hide_index=True,
         width="stretch",
         column_config={
@@ -141,7 +138,7 @@ def _pedido(ctx: Ctx) -> None:
             "costo_estimado": "Costo aprox.",
         },
     )
-    st.download_button("Descargar pedido en Excel", _excel(pedido, "pedido"), "pedido_sugerido.xlsx",
+    st.download_button("Descargar pedido en Excel", lambda: _excel(ped, "pedido"), "pedido_sugerido.xlsx",
                        icon=":material/download:")
 
 
@@ -151,8 +148,8 @@ def _entrada(ctx: Ctx) -> None:
     if p is None:
         return
     upp = int(p["unidades_paquete"])
-    stock = stock_por_sku(ctx.store.tabla(schema.MOVIMIENTOS)).get(p["sku"], 0)
-    st.caption(f"Hay {stock} unidades · costo actual {cop(p['costo'])} por unidad")
+    hay = stock(ctx).get(p["sku"], 0)
+    st.caption(f"Hay {hay} unidades · costo actual {cop(p['costo'])} por unidad")
     with st.form("form_entrada", clear_on_submit=True):
         c1, c2 = st.columns(2)
         modo = c1.radio("Llega por", ["Unidades", f"Paquetes de {upp}"] if upp > 1 else ["Unidades"], horizontal=True)
@@ -176,10 +173,10 @@ def _ajuste(ctx: Ctx) -> None:
     p = _selector(ctx, "sel_ajuste")
     if p is None:
         return
-    stock = stock_por_sku(ctx.store.tabla(schema.MOVIMIENTOS)).get(p["sku"], 0)
+    hay = stock(ctx).get(p["sku"], 0)
     with st.form("form_ajuste", clear_on_submit=True):
-        st.markdown(f"El sistema dice que hay **{stock}**.")
-        contado = st.number_input("¿Cuántas hay en realidad?", min_value=0, max_value=100000, value=int(max(stock, 0)))
+        st.markdown(f"El sistema dice que hay **{hay}**.")
+        contado = st.number_input("¿Cuántas hay en realidad?", min_value=0, max_value=100000, value=int(max(hay, 0)))
         motivo = st.text_input("Motivo", placeholder="Ej.: botella rota al descargar")
         if st.form_submit_button("Guardar ajuste", type="primary"):
             dif = ejecutar(lambda: ajustar_stock(ctx.store, p["sku"], int(contado), motivo))
@@ -261,7 +258,8 @@ def _carga(ctx: Ctx) -> None:
         f"({len(catalogo.leer_catalogo_base())} productos), borre lo que no venden, agregue lo que falte y "
         "llene precio, costo y stock. Luego súbala aquí."
     )
-    st.download_button("Descargar plantilla con catálogo base", _excel(catalogo.plantilla_carga(), "productos"),
+    st.download_button("Descargar plantilla con catálogo base",
+                       lambda: _excel(catalogo.plantilla_carga(), "productos"),
                        "plantilla_inventario_estanco.xlsx", icon=":material/download:")
     archivo = st.file_uploader("Subir plantilla llena (.xlsx)", type=["xlsx"])
     if not archivo:

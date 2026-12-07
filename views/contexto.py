@@ -7,8 +7,10 @@ import streamlit as st
 
 from core import config as cfg_mod
 from core import demo, schema
+from core.inventario import pedido_sugerido, stock_por_sku, tabla_inventario
 from core.money import format_cop
 from core.storage import BaseNoDisponibleError, ConflictoError, GitHubBackend, MemoryBackend, Store
+from core.timeutil import local_date, now_utc
 
 
 @dataclass
@@ -41,7 +43,8 @@ def hay_nube() -> bool:
 def _store(repo: str, rama: str, ruta: str) -> Store:
     if repo:
         backend = GitHubBackend(repo, _secreto("GITHUB_TOKEN"), path=ruta, branch=rama)
-        s = Store(backend)
+        # Las ventas se confirman al instante y la nube se actualiza en segundo plano.
+        s = Store(backend, guardar_en_segundo_plano=True)
         s.cargar()
         return s
     # Sin secrets: modo demo en memoria (nada se guarda al reiniciar).
@@ -97,5 +100,42 @@ def con_pesos(df, *columnas: str):
 
 
 def productos_activos(ctx: Ctx):
-    p = ctx.store.tabla(schema.PRODUCTOS)
-    return p[p["activo"] == 1]
+    return ctx.store.memo("activos", lambda: ctx.store.tabla(schema.PRODUCTOS).query("activo == 1"))
+
+
+def stock(ctx: Ctx) -> dict[str, int]:
+    return ctx.store.memo("stock", lambda: stock_por_sku(ctx.store.tabla(schema.MOVIMIENTOS)))
+
+
+def inventario(ctx: Ctx):
+    return ctx.store.memo(
+        "inventario",
+        lambda: tabla_inventario(ctx.store.tabla(schema.PRODUCTOS), ctx.store.tabla(schema.MOVIMIENTOS)),
+    )
+
+
+def pedido(ctx: Ctx):
+    hoy = local_date(now_utc()).isoformat()
+    return ctx.store.memo(
+        f"pedido_{hoy}",
+        lambda: pedido_sugerido(ctx.store.tabla(schema.PRODUCTOS), ctx.store.tabla(schema.MOVIMIENTOS)),
+    )
+
+
+def estado_guardado(ctx: Ctx) -> None:
+    """Indicador en la barra lateral: guardado, guardando o con problema."""
+    if ctx.en_la_nube:
+        _indicador(ctx.store)
+
+
+@st.fragment(run_every=4)
+def _indicador(store: Store) -> None:
+    e = store.estado_sync()
+    if e.en_conflicto:
+        st.error("La base cambió fuera del programa. Vaya a Ajustes.", icon=":material/sync_problem:")
+    elif e.error:
+        st.warning("Sin conexión: los cambios se guardan cuando vuelva internet.", icon=":material/cloud_off:")
+    elif e.pendiente:
+        st.caption(":material/cloud_upload: Guardando en la nube…")
+    else:
+        st.caption(":material/cloud_done: Todo guardado en la nube")

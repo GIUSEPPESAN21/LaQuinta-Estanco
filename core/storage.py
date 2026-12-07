@@ -17,8 +17,10 @@ import base64
 import hashlib
 import io
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
@@ -26,6 +28,7 @@ import pandas as pd
 import requests
 
 from core import schema
+from core.timeutil import now_utc, to_iso_utc
 
 GITHUB_API = "https://api.github.com"
 _TIMEOUT = 25
@@ -246,18 +249,52 @@ class Transaccion:
         return int(df[columna].max()) + 1 if len(df) else 1
 
 
+@dataclass
+class EstadoSync:
+    pendiente: bool
+    guardando: bool
+    error: str | None
+    en_conflicto: bool
+    ultimo_guardado_utc: str | None
+
+
 class Store:
-    def __init__(self, backend: Backend) -> None:
+    """Tablas en memoria + guardado en el backend.
+
+    Con `guardar_en_segundo_plano=True` (lo que usa la app con GitHub) una
+    transacción confirma en memoria al instante y un hilo publica la última
+    versión en la nube. Varias ventas seguidas se agrupan en un solo
+    guardado. Si la nube falla, se reintenta y la app muestra el aviso; si el
+    archivo cambió por fuera (conflicto), no se sobrescribe sin permiso.
+    """
+
+    def __init__(self, backend: Backend, guardar_en_segundo_plano: bool = False) -> None:
         self.backend = backend
+        self.segundo_plano = guardar_en_segundo_plano
         self._lock = threading.RLock()
         self._tablas: dict[str, pd.DataFrame] | None = None
         self._sha: str | None = None
+        self.version = 0
+        self._version_guardada = 0
+        self._mensajes: list[str] = []
+        self._memo: dict[str, tuple[int, object]] = {}
+        self._evento = threading.Event()
+        self._hilo: threading.Thread | None = None
+        self._guardando = False
+        self._error: str | None = None
+        self._conflicto = False
+        self._ultimo_guardado: str | None = None
 
+    # ------------------------------------------------------------- lectura
     def cargar(self) -> None:
         with self._lock:
             data, sha = self.backend.load()
             self._tablas = leer_libro(data)
             self._sha = sha
+            self.version += 1
+            self._version_guardada = self.version
+            self._conflicto = False
+            self._error = None
 
     def _asegurar(self) -> dict[str, pd.DataFrame]:
         if self._tablas is None:
@@ -266,27 +303,139 @@ class Store:
         return self._tablas
 
     def tabla(self, nombre: str) -> pd.DataFrame:
+        """Tabla de solo lectura (no modificar en sitio; para cambiar datos use `transaction`)."""
         with self._lock:
-            return self._asegurar()[nombre].copy()
+            return self._asegurar()[nombre]
+
+    def memo(self, clave: str, calcular):
+        """Resultado calculado una sola vez por versión de la base (las pantallas no recalculan)."""
+        with self._lock:
+            guardado = self._memo.get(clave)
+            if guardado and guardado[0] == self.version:
+                return guardado[1]
+            version = self.version
+        valor = calcular()
+        with self._lock:
+            self._memo[clave] = (version, valor)
+        return valor
 
     @property
     def sha(self) -> str | None:
         return self._sha
 
+    # ------------------------------------------------------------ escritura
     @contextmanager
     def transaction(self, mensaje: str) -> Iterator[Transaccion]:
         with self._lock:
+            if self._conflicto:
+                raise ConflictoError("La base cambió fuera del programa. Resuélvalo en Ajustes antes de seguir.")
             tx = Transaccion(self._asegurar())
             yield tx
-            data = escribir_libro(tx.tablas)
+            nuevas = {n: _normalizar(n, df) for n, df in tx.tablas.items()}
+            if self.segundo_plano:
+                self._tablas = nuevas
+                self.version += 1
+                self._mensajes.append(mensaje)
+                self._despertar()
+                return
+            data = escribir_libro(nuevas)
             try:
                 nuevo_sha = self.backend.save(data, self._sha, mensaje)
             except ConflictoError:
                 self.cargar()
                 raise
-            self._tablas = {n: _normalizar(n, df) for n, df in tx.tablas.items()}
+            self._tablas = nuevas
             self._sha = nuevo_sha
+            self.version += 1
+            self._version_guardada = self.version
+
+    def _despertar(self) -> None:
+        if self._hilo is None or not self._hilo.is_alive():
+            self._hilo = threading.Thread(target=self._trabajar, name="guardado-nube", daemon=True)
+            self._hilo.start()
+        self._evento.set()
+
+    def _trabajar(self) -> None:
+        espera = 0.0
+        while True:
+            self._evento.wait(timeout=espera or None)
+            self._evento.clear()
+            with self._lock:
+                if self._version_guardada >= self.version or self._conflicto:
+                    if self._version_guardada >= self.version:
+                        espera = 0.0
+                    continue
+                version = self.version
+                tablas = dict(self._tablas or {})
+                sha = self._sha
+                mensajes = self._mensajes
+                self._mensajes = []
+                self._guardando = True
+            resumen = mensajes[0] if len(mensajes) == 1 else f"{len(mensajes)} cambios: " + "; ".join(mensajes[:5])
+            try:
+                data = escribir_libro(tablas)
+                nuevo_sha = self.backend.save(data, sha, resumen[:200])
+            except ConflictoError:
+                with self._lock:
+                    self._conflicto = True
+                    self._guardando = False
+                    self._mensajes = mensajes + self._mensajes
+                    self._error = "La base en la nube cambió fuera del programa."
+                continue
+            except Exception as exc:  # noqa: BLE001 - red caída, GitHub caído: se reintenta
+                with self._lock:
+                    self._guardando = False
+                    self._mensajes = mensajes + self._mensajes
+                    self._error = f"No se pudo guardar en la nube; se reintenta solo. Detalle: {exc}"
+                espera = min(max(espera * 2, 2.0), 60.0)
+                continue
+            with self._lock:
+                self._sha = nuevo_sha
+                self._version_guardada = max(self._version_guardada, version)
+                self._guardando = False
+                self._error = None
+                self._ultimo_guardado = to_iso_utc(now_utc())
+                espera = 0.0
+                if self._version_guardada < self.version:
+                    self._evento.set()
+
+    def esperar_guardado(self, timeout: float = 30.0) -> bool:
+        """Espera a que la nube tenga la última versión. True si quedó guardado."""
+        limite = time.monotonic() + timeout
+        while time.monotonic() < limite:
+            with self._lock:
+                if self._version_guardada >= self.version:
+                    return True
+                if self._conflicto:
+                    return False
+            time.sleep(0.02)
+        return False
+
+    def estado_sync(self) -> EstadoSync:
+        with self._lock:
+            return EstadoSync(
+                pendiente=self._version_guardada < self.version,
+                guardando=self._guardando,
+                error=self._error,
+                en_conflicto=self._conflicto,
+                ultimo_guardado_utc=self._ultimo_guardado,
+            )
+
+    def forzar_mi_version(self) -> None:
+        """Tras un conflicto: publica la versión de esta app encima de la de la nube."""
+        _, sha_remoto = self.backend.load()
+        with self._lock:
+            self._sha = sha_remoto
+            self._conflicto = False
+            self._error = None
+            if self.segundo_plano:
+                self._despertar()
+                return
+            data = escribir_libro(self._asegurar())
+            self._sha = self.backend.save(data, sha_remoto, "Publica la versión de la app tras un conflicto")
+            self._version_guardada = self.version
 
     def exportar(self) -> bytes:
         with self._lock:
-            return escribir_libro(self._asegurar())
+            tablas = dict(self._asegurar())
+        return escribir_libro(tablas)

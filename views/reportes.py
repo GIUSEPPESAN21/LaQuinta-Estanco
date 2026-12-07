@@ -7,11 +7,11 @@ import plotly.express as px
 import streamlit as st
 
 from core import analisis, ia, reporte_pdf, schema
-from core.inventario import pedido_sugerido
 from core.timeutil import hora_colombiana, local_date, now_utc
-from views.contexto import Ctx, con_pesos, cop, secreto
+from views.contexto import Ctx, con_pesos, cop, pedido, secreto
 
 _DORADO = "#8C6A14"
+_CFG = {"displayModeBar": False}
 
 
 def _rango(hoy: date) -> tuple[date, date] | None:
@@ -32,7 +32,7 @@ def _rango(hoy: date) -> tuple[date, date] | None:
 def _barras(df, x, y, titulo, horizontal=False):
     fig = px.bar(df, x=y if horizontal else x, y=x if horizontal else y, orientation="h" if horizontal else "v",
                  title=titulo, color_discrete_sequence=[_DORADO])
-    fig.update_layout(margin=dict(l=10, r=10, t=40, b=10), height=340, xaxis_title=None, yaxis_title=None,
+    fig.update_layout(margin=dict(l=10, r=10, t=44, b=10), height=360, font=dict(size=15), xaxis_title=None, yaxis_title=None,
                       separators=",.")
     eje = fig.update_xaxes if horizontal else fig.update_yaxes
     eje(tickprefix="$ ", tickformat=",d")
@@ -44,7 +44,7 @@ def _barras(df, x, y, titulo, horizontal=False):
 
 
 def render(ctx: Ctx) -> None:
-    st.title("Reportes e IA")
+    st.title("Reportes e IA", anchor=False)
     ahora = now_utc()
     hoy = local_date(ahora)
     rango = _rango(hoy)
@@ -53,10 +53,23 @@ def render(ctx: Ctx) -> None:
         return
     desde, hasta = rango
     productos = ctx.store.tabla(schema.PRODUCTOS)
-    v, i = analisis.filtrar(ctx.store.tabla(schema.VENTAS), ctx.store.tabla(schema.VENTA_ITEMS), desde, hasta)
-    k = analisis.kpis(v, i)
 
-    c = st.columns(4)
+    def calcular():
+        v, i = analisis.filtrar(ctx.store.tabla(schema.VENTAS), ctx.store.tabla(schema.VENTA_ITEMS), desde, hasta)
+        horas = analisis.por_hora(v)
+        dias = analisis.por_dia(v)
+        return {
+            "k": analisis.kpis(v, i),
+            "dias": dias.assign(fecha_local=dias["fecha_local"].map(lambda f: f"{f[8:10]}/{f[5:7]}")),
+            "horas": horas,
+            "cats": analisis.por_categoria(i, productos),
+            "top": analisis.top_productos(i, 10),
+            "medios": analisis.por_medio(v),
+        }
+
+    r = ctx.store.memo(f"reporte_{desde}_{hasta}", calcular)
+    k = r["k"]
+    c = st.columns([1.35, 1.35, 1, 1])
     c[0].metric("Ventas", cop(k.ventas), delta=f"{k.num_ventas} ventas · {k.unidades} unidades", delta_color="off",
                 delta_arrow="off", border=True)
     c[1].metric("Utilidad bruta", cop(k.utilidad_bruta), delta=f"margen {k.margen}", delta_color="off",
@@ -68,34 +81,32 @@ def render(ctx: Ctx) -> None:
         st.info("No hay ventas en este periodo.")
         return
 
-    dias, horas = analisis.por_dia(v), analisis.por_hora(v)
-    dias = dias.assign(fecha_local=dias["fecha_local"].map(lambda f: f"{f[8:10]}/{f[5:7]}"))
-    cats, top, medios = analisis.por_categoria(i, productos), analisis.top_productos(i, 10), analisis.por_medio(v)
+    dias, horas, cats, top, medios = r["dias"], r["horas"], r["cats"], r["top"], r["medios"]
     g1, g2 = st.columns(2)
     if len(dias) > 1:
-        g1.plotly_chart(_barras(dias, "fecha_local", "ventas", "Ventas por día"), width="stretch")
+        g1.plotly_chart(_barras(dias, "fecha_local", "ventas", "Ventas por día"), width="stretch", config=_CFG)
     else:
-        g1.plotly_chart(_barras(medios, "medio_pago", "ventas", "Ventas por medio de pago"), width="stretch")
+        g1.plotly_chart(_barras(medios, "medio_pago", "ventas", "Ventas por medio de pago"), width="stretch", config=_CFG)
     horas_txt = horas.assign(hora=horas["hora"].map(lambda h: f"{h:02d}:00"))
-    g2.plotly_chart(_barras(horas_txt, "hora", "ventas", "¿A qué hora se vende más?"), width="stretch")
+    g2.plotly_chart(_barras(horas_txt, "hora", "ventas", "¿A qué hora se vende más?"), width="stretch", config=_CFG)
     g3, g4 = st.columns(2)
-    g3.plotly_chart(_barras(cats, "categoria", "ventas", "Ventas por categoría", horizontal=True), width="stretch")
-    g4.plotly_chart(_barras(top, "nombre", "ventas", "Productos más vendidos", horizontal=True), width="stretch")
+    g3.plotly_chart(_barras(cats, "categoria", "ventas", "Ventas por categoría", horizontal=True), width="stretch", config=_CFG)
+    g4.plotly_chart(_barras(top, "nombre", "ventas", "Productos más vendidos", horizontal=True), width="stretch", config=_CFG)
 
-    st.subheader("Productos más vendidos")
+    st.subheader("Productos más vendidos", anchor=False)
     st.dataframe(con_pesos(top, "ventas", "utilidad"), hide_index=True, width="stretch",
                  column_config={"sku": "Código", "nombre": "Producto", "unidades": "Unidades", "ventas": "Ventas",
                                 "utilidad": "Utilidad"})
 
-    pedido = pedido_sugerido(productos, ctx.store.tabla(schema.MOVIMIENTOS), ahora=ahora)
-    resumen = analisis.resumen_local(k, top, horas, pedido, desde, hasta)
+    ped = pedido(ctx)
+    resumen = analisis.resumen_local(k, top, horas, ped, desde, hasta)
 
-    st.subheader("Resumen del periodo")
+    st.subheader("Resumen del periodo", anchor=False)
     clave_ia = secreto("GEMINI_API_KEY")
     clave_cache = f"ia_{desde}_{hasta}_{k.ventas}_{k.num_ventas}"
     if st.button("Generar resumen con IA", icon=":material/auto_awesome:", disabled=not clave_ia,
                  help=None if clave_ia else "Se activa al configurar GEMINI_API_KEY en los secrets."):
-        datos = analisis.datos_para_ia(k, top, horas, cats, pedido)
+        datos = analisis.datos_para_ia(k, top, horas, cats, ped)
         try:
             with st.spinner("La IA está leyendo sus números…"):
                 st.session_state[clave_cache] = ia.resumen_gemini(
@@ -111,17 +122,14 @@ def render(ctx: Ctx) -> None:
         else:
             st.markdown(resumen)
 
-    pdf = reporte_pdf.generar(
-        ctx.cfg.get("negocio.nombre", "Estanco"),
-        desde,
-        hasta,
-        k,
-        top,
-        cats,
-        medios,
-        pedido,
-        texto_ia or resumen,
-        hora_colombiana(ahora),
+    texto_final = texto_ia or resumen
+    negocio = ctx.cfg.get("negocio.nombre", "Estanco")
+    st.download_button(
+        "Descargar informe en PDF",
+        lambda: reporte_pdf.generar(negocio, desde, hasta, k, top, cats, medios, ped, texto_final,
+                                    hora_colombiana(ahora)),
+        f"informe_{desde}_{hasta}.pdf",
+        mime="application/pdf",
+        type="primary",
+        icon=":material/picture_as_pdf:",
     )
-    st.download_button("Descargar informe en PDF", pdf, f"informe_{desde}_{hasta}.pdf", mime="application/pdf",
-                       type="primary", icon=":material/picture_as_pdf:")

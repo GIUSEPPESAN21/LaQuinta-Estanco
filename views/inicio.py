@@ -6,15 +6,14 @@ from datetime import timedelta
 import streamlit as st
 
 from core import analisis, caja, demo, schema
-from core.inventario import pedido_sugerido, tabla_inventario
 from core.timeutil import hora_colombiana, local_date, now_utc
-from views.contexto import Ctx, con_pesos, cop, ejecutar
+from views.contexto import Ctx, con_pesos, cop, ejecutar, inventario, pedido
 
 
 def render(ctx: Ctx) -> None:
     ahora = now_utc()
     hoy = local_date(ahora)
-    st.title("Hoy")
+    st.title("Hoy", anchor=False)
     st.caption(f"{ctx.cfg.get('negocio.nombre')} · {hora_colombiana(ahora)} (hora de Colombia)")
 
     productos = ctx.store.tabla(schema.PRODUCTOS)
@@ -28,7 +27,6 @@ def render(ctx: Ctx) -> None:
 
     ventas = ctx.store.tabla(schema.VENTAS)
     items = ctx.store.tabla(schema.VENTA_ITEMS)
-    movs = ctx.store.tabla(schema.MOVIMIENTOS)
 
     r = caja.resumen_dia(ventas, hoy)
     v_hoy, i_hoy = analisis.filtrar(ventas, items, hoy, hoy)
@@ -37,21 +35,21 @@ def render(ctx: Ctx) -> None:
     v_ant, i_ant = analisis.filtrar(ventas, items, mismo_dia, mismo_dia)
     k_ant = analisis.kpis(v_ant, i_ant)
 
-    c1, c2, c3, c4 = st.columns(4)
+    c1, c2, c3, c4 = st.columns([1.3, 1, 1, 1])
     c1.metric("Ventas de hoy", cop(k_hoy.ventas), delta=f"{cop(k_hoy.ventas - k_ant.ventas)} vs. semana pasada", delta_arrow="auto",
               border=True)
     c2.metric("Número de ventas", k_hoy.num_ventas, delta=k_hoy.num_ventas - k_ant.num_ventas, border=True)
     c3.metric("Ticket promedio", cop(k_hoy.ticket_promedio), border=True)
     c4.metric("Efectivo en caja (ventas)", cop(r.efectivo), border=True)
 
-    inv = tabla_inventario(productos, movs)
-    pedido = pedido_sugerido(productos, movs, ahora=ahora)
+    inv = inventario(ctx)
+    pedido_df = pedido(ctx)
     agotados = inv[inv["estado"] == "Agotado"]
     bajos = inv[inv["estado"] == "Bajo mínimo"]
 
     izq, der = st.columns([1.1, 1])
     with izq:
-        st.subheader("Lo más vendido hoy")
+        st.subheader("Lo más vendido hoy", anchor=False)
         top = analisis.top_productos(i_hoy, 8)
         if top.empty:
             st.info("Todavía no hay ventas hoy. Vaya a **Vender** para registrar la primera.")
@@ -60,10 +58,11 @@ def render(ctx: Ctx) -> None:
                 con_pesos(top[["nombre", "unidades", "ventas"]], "ventas"),
                 hide_index=True,
                 width="stretch",
-                column_config={"nombre": st.column_config.TextColumn("Producto", width="large"),
-                               "unidades": "Unidades", "ventas": "Ventas"},
+                column_config={"nombre": st.column_config.TextColumn("Producto", width="medium"),
+                               "unidades": st.column_config.NumberColumn("Und.", width="small"),
+                               "ventas": st.column_config.TextColumn("Ventas", width="small")},
             )
-        st.subheader("Ventas por medio de pago")
+        st.subheader("Ventas por medio de pago", anchor=False)
         st.dataframe(
             con_pesos(analisis.por_medio(v_hoy), "ventas"),
             hide_index=True,
@@ -71,25 +70,24 @@ def render(ctx: Ctx) -> None:
             column_config={"medio_pago": "Medio de pago", "ventas": "Valor", "num": "Ventas"},
         )
     with der:
-        st.subheader("Alertas de inventario")
+        st.subheader("Alertas de inventario", anchor=False)
         a1, a2 = st.columns(2)
         a1.metric("Agotados", len(agotados), border=True)
         a2.metric("Bajo el mínimo", len(bajos), border=True)
         if not agotados.empty:
             st.error("Agotados: " + ", ".join(agotados["nombre"] + " · " + agotados["presentacion"]))
-        st.subheader("Qué pedir")
-        if pedido.empty:
+        st.subheader("Qué pedir", anchor=False)
+        if pedido_df.empty:
             st.success("Todo está por encima del mínimo.")
         else:
             st.dataframe(
-                con_pesos(pedido[["nombre", "stock", "pedir_unidades", "costo_estimado"]].head(10), "costo_estimado"),
+                pedido_df[["nombre", "stock", "pedir_unidades"]].head(10),
                 hide_index=True,
                 width="stretch",
                 column_config={
-                    "nombre": "Producto",
-                    "stock": "Hay",
-                    "pedir_unidades": "Pedir",
-                    "costo_estimado": "Costo aprox.",
+                    "nombre": st.column_config.TextColumn("Producto", width="medium"),
+                    "stock": st.column_config.NumberColumn("Hay", width="small"),
+                    "pedir_unidades": st.column_config.NumberColumn("Pedir", width="small"),
                 },
             )
-            st.caption(f"Pedido completo ({len(pedido)} productos) en Inventario → Qué pedir.")
+            st.caption(f"Pedido completo ({len(pedido_df)} productos) en Inventario → Qué pedir.")

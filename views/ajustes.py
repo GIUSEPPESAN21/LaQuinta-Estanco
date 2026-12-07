@@ -9,9 +9,9 @@ from views.contexto import Ctx, ejecutar
 
 
 def render(ctx: Ctx) -> None:
-    st.title("Ajustes")
+    st.title("Ajustes", anchor=False)
 
-    st.subheader("Datos del negocio")
+    st.subheader("Datos del negocio", anchor=False)
     with st.form("negocio"):
         valores = {}
         for clave, etiqueta in config.ETIQUETAS.items():
@@ -26,23 +26,33 @@ def render(ctx: Ctx) -> None:
             if ejecutar(lambda: config.guardar(ctx.store, valores) or True, "Datos guardados"):
                 st.rerun()
 
-    st.subheader("Base de datos y respaldo")
+    st.subheader("Base de datos y respaldo", anchor=False)
     st.markdown(f"Base: **{ctx.store.backend.descripcion()}**")
+    estado = ctx.store.estado_sync()
+    if estado.en_conflicto:
+        st.error("El archivo de la base cambió en la nube por fuera del programa (alguien lo editó a mano). "
+                 "Los cambios hechos aquí NO se han publicado. Descargue el respaldo y elija qué hacer.")
+        if st.button("Publicar la versión del programa encima de la de la nube", type="primary"):
+            if ejecutar(lambda: ctx.store.forzar_mi_version() or True, "Versión publicada"):
+                st.rerun()
+    elif estado.error:
+        st.warning(estado.error)
     if ctx.store.sha:
         st.caption(f"Versión {ctx.store.sha[:7]}")
     c1, c2 = st.columns(2)
     c1.download_button(
         "Descargar respaldo completo (Excel)",
-        ctx.store.exportar(),
+        ctx.store.exportar,
         f"respaldo_estanco_{now_utc().astimezone(BOGOTA):%Y%m%d_%H%M}.xlsx",
         icon=":material/backup:",
         width="stretch",
     )
-    if c2.button("Volver a leer la base", icon=":material/sync:", width="stretch"):
+    if c2.button("Volver a leer la base", icon=":material/sync:", width="stretch",
+                 disabled=estado.pendiente, help="Disponible cuando todo esté guardado en la nube."):
         ctx.store.cargar()
         st.rerun()
 
-    st.subheader("Demostración")
+    st.subheader("Demostración", anchor=False)
     if ctx.es_demo:
         st.info("La base tiene datos de demostración: precios de ejemplo y 30 días de ventas simuladas.")
     with st.expander("Opciones de demostración"):
@@ -60,7 +70,7 @@ def render(ctx: Ctx) -> None:
             if ejecutar(lambda: demo.empezar_en_limpio(ctx.store, conservar) or True, "Listo para operar"):
                 st.rerun()
 
-    st.subheader("Acerca del programa")
+    st.subheader("Acerca del programa", anchor=False)
     st.markdown(
         "**SAVA Stock** · suscripción, hecho por SAVA Software (Buga, Valle del Cauca).  \n"
         "Incluye: marca del negocio, venta con código de barras, inventario con alertas de stock mínimo, "

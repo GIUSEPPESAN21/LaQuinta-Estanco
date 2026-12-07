@@ -5,9 +5,11 @@ import streamlit as st
 
 from core import auth
 from views import ajustes, caja, inicio, inventario, reportes, vender, ventas
-from views.contexto import hay_nube, obtener_ctx, secreto
+from views.contexto import estado_guardado, hay_nube, obtener_ctx, secreto
 
 st.set_page_config(page_title="Estanco La Quinta · SAVA Stock", page_icon=":material/liquor:", layout="wide")
+# Menos espacio vacío arriba: más contenido a la vista (solo selectores data-testid estables).
+st.html("<style>[data-testid='stMainBlockContainer']{padding-top:2.2rem;padding-bottom:2rem}</style>")
 
 
 def _login(nombre: str) -> None:
@@ -51,6 +53,7 @@ def main() -> None:
             st.warning("Datos de demostración", icon=":material/science:")
         if not ctx.en_la_nube:
             st.caption("Sin base en la nube: los cambios se pierden al reiniciar.")
+        estado_guardado(ctx)
 
     paginas = [
         st.Page(lambda: inicio.render(ctx), title="Hoy", icon=":material/today:", url_path="hoy", default=True),

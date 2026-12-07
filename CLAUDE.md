@@ -6,6 +6,7 @@
 4. Stock = Σ `movimientos`; nunca negativo; cada cambio deja una fila de movimiento.
 5. Texto libre por `core.textos.limpiar()` antes de guardar.
 6. `core/` sin Streamlit, con pruebas (cobertura ≥ 85 %); `views/` solo interfaz; `ruff check .` limpio.
-7. Estilo solo con `.streamlit/config.toml` (dorado #8C6A14, negro #141414, blanco). Sin `.st-emotion-cache-*`.
+7. Estilo solo con `.streamlit/config.toml` (dorado #8C6A14, negro #141414, blanco). CSS mínimo solo con selectores `data-testid`; nunca `.st-emotion-cache-*`.
+10. Rapidez: cálculos de pantalla con `store.memo()` (por versión de la base), pantallas interactivas en `st.fragment`, archivos pesados (PDF, Excel) con `download_button(data=callable)`.
 8. Secretos solo en `st.secrets`; nunca datos reales ni tokens en el repositorio.
 9. SAVA no emite factura electrónica DIAN.

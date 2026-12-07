@@ -1,4 +1,9 @@
-"""Vender: venta rápida con escáner, por unidad o por paquete."""
+"""Vender: venta rápida con escáner, por unidad o por paquete.
+
+Toda la pantalla corre dentro de un `st.fragment`: tocar un botón solo
+vuelve a dibujar esta pantalla (no el menú ni el resto de la app), y los
+cálculos pesados se guardan por versión de la base (`store.memo`).
+"""
 from __future__ import annotations
 
 from datetime import timedelta
@@ -6,11 +11,11 @@ from datetime import timedelta
 import streamlit as st
 
 from core import analisis, schema
-from core.inventario import buscar, etiqueta, stock_por_sku
+from core.inventario import buscar
 from core.money import DineroInvalidoError, parse_pesos
 from core.timeutil import local_date, now_utc
 from core.ventas import ItemCarrito, VentaError, cotizar, enlace_whatsapp, recibo_texto, registrar_venta
-from views.contexto import Ctx, cop, ejecutar
+from views.contexto import Ctx, cop, ejecutar, productos_activos, stock
 
 _CARRO = "carrito"
 
@@ -28,107 +33,134 @@ def _agregar(sku: str, modo: str, cantidad: int = 1) -> None:
     carro.append({"sku": sku, "modo": modo, "cantidad": cantidad})
 
 
+def _quitar(k: int) -> None:
+    carro = _carrito()
+    if 0 <= k < len(carro):
+        carro.pop(k)
+
+
+def _cambiar(k: int, delta: int) -> None:
+    carro = _carrito()
+    if 0 <= k < len(carro):
+        carro[k]["cantidad"] = max(1, carro[k]["cantidad"] + delta)
+
+
+def _vaciar() -> None:
+    st.session_state[_CARRO] = []
+
+
 def _on_buscar(productos) -> None:
     q = st.session_state.get("buscar_producto", "").strip()
     if not q:
         return
-    res = buscar(productos, q)
-    exacto = res[res["codigo_barras"] == q]
+    exacto = productos[productos["codigo_barras"] == q]
     if len(exacto) == 1:
         _agregar(exacto.iloc[0]["sku"], "unidad")
         st.session_state["buscar_producto"] = ""
         st.session_state["aviso_escaner"] = f"Agregado: {exacto.iloc[0]['nombre']}"
 
 
-def _boton_producto(p, stock: int, clave: str) -> None:
-    nombre = etiqueta(p["nombre"], p["presentacion"])
+def _mas_vendidos(ctx: Ctx, activos):
+    def calc():
+        hoy = local_date(now_utc())
+        _, i = analisis.filtrar(ctx.store.tabla(schema.VENTAS), ctx.store.tabla(schema.VENTA_ITEMS),
+                                hoy - timedelta(days=30), hoy)
+        top = analisis.top_productos(i, 500).sort_values("unidades", ascending=False).head(12)
+        if top.empty:
+            return activos.head(12)
+        orden = {s: k for k, s in enumerate(top["sku"])}
+        res = activos[activos["sku"].isin(top["sku"])]
+        return res.assign(_o=res["sku"].map(orden)).sort_values("_o")
+
+    return ctx.store.memo(f"mas_vendidos_{local_date(now_utc())}", calc)
+
+
+def _tarjeta(p, disponible: int, clave: str) -> None:
+    upp = int(p["unidades_paquete"])
     with st.container(border=True):
-        st.markdown(f"**{nombre}**")
-        upp_txt = f" · paq. {cop(p['precio_paquete'])}" if int(p["unidades_paquete"]) > 1 else ""
-        st.caption(f"{cop(p['precio_venta'])}{upp_txt} · hay {stock}")
-        upp = int(p["unidades_paquete"])
+        color = "red" if disponible <= 0 else ("orange" if disponible <= int(p["stock_minimo"]) else "gray")
+        lineas = [f"**{p['nombre']}**", f":gray[{p['presentacion']}]", f"Und. **{cop(p['precio_venta'])}**"]
+        if upp > 1:
+            lineas.append(f"×{upp} **{cop(p['precio_paquete'])}**")
+        lineas.append(f":{color}[hay {disponible}]")
+        st.markdown("  \n".join(lineas))
         if upp > 1:
             b1, b2 = st.columns(2, gap="small")
-            b1.button("+1", key=f"u_{clave}", on_click=_agregar, args=(p["sku"], "unidad"), disabled=stock <= 0,
-                      width="stretch", help=f"Una unidad: {cop(p['precio_venta'])}")
+            b1.button("+1", key=f"u_{clave}", on_click=_agregar, args=(p["sku"], "unidad"),
+                      disabled=disponible <= 0, width="stretch")
             b2.button(f"×{upp}", key=f"p_{clave}", on_click=_agregar, args=(p["sku"], "paquete"),
-                      disabled=stock < upp, width="stretch", type="primary",
-                      help=f"Paquete de {upp}: {cop(p['precio_paquete'])}")
+                      disabled=disponible < upp, width="stretch", type="primary")
         else:
             st.button("Agregar", key=f"u_{clave}", on_click=_agregar, args=(p["sku"], "unidad"),
-                      disabled=stock <= 0, width="stretch")
+                      disabled=disponible <= 0, width="stretch", type="primary")
 
 
 def _ultimo_recibo(ctx: Ctx) -> None:
-    venta = st.session_state.get("ultima_venta")
-    if not venta:
-        return
+    venta = st.session_state["ultima_venta"]
     items = ctx.store.tabla(schema.VENTA_ITEMS)
     texto = recibo_texto(venta, items[items["venta_id"] == venta["id"]], ctx.cfg)
-    with st.container(border=True):
+    izq, der = st.columns([1, 1], gap="large")
+    with izq:
         st.success(f"Venta V-{venta['id']} registrada por {cop(venta['total'])}.", icon=":material/check_circle:")
         if venta["medio_pago"] == "Efectivo" and venta["cambio"]:
-            st.markdown(f"### Cambio: {cop(venta['cambio'])}")
-        st.code(texto, language=None)
-        tel = st.text_input("Celular del cliente (opcional, para enviar el recibo)", key="tel_recibo")
-        c1, c2 = st.columns(2)
-        c1.link_button("Enviar por WhatsApp", enlace_whatsapp(texto, tel), icon=":material/send:", width="stretch")
-        if c2.button("Nueva venta", type="primary", width="stretch"):
+            st.markdown(f"# Cambio: {cop(venta['cambio'])}")
+        if st.button("Nueva venta", type="primary", width="stretch", icon=":material/add_shopping_cart:"):
             st.session_state.pop("ultima_venta", None)
-            st.rerun()
+            st.rerun(scope="fragment")
+        tel = st.text_input("Celular del cliente (opcional, para enviar el recibo)", key="tel_recibo")
+        st.link_button("Enviar recibo por WhatsApp", enlace_whatsapp(texto, tel), icon=":material/send:",
+                       width="stretch")
+    with der:
+        st.code(texto, language=None, wrap_lines=True)
 
 
-def render(ctx: Ctx) -> None:
-    st.title("Vender")
-    productos = ctx.store.tabla(schema.PRODUCTOS)
-    activos = productos[productos["activo"] == 1]
-    stock = stock_por_sku(ctx.store.tabla(schema.MOVIMIENTOS))
-
+@st.fragment
+def _pantalla(ctx: Ctx) -> None:
     if st.session_state.get("ultima_venta"):
         _ultimo_recibo(ctx)
         return
-
-    izq, der = st.columns([1.35, 1], gap="large")
+    activos = productos_activos(ctx)
+    disponibles = stock(ctx)
+    izq, der = st.columns([1.7, 1], gap="medium")
     with izq:
         st.text_input(
             "Buscar o escanear",
             key="buscar_producto",
-            placeholder="Escanee el código de barras o escriba: águila lata, antioqueño media…",
+            placeholder="Escanee el código o escriba: águila lata, antioqueño media…",
             on_change=_on_buscar,
             args=(activos,),
+            icon=":material/barcode_scanner:",
         )
         aviso = st.session_state.pop("aviso_escaner", None)
         if aviso:
-            st.toast(aviso, icon=":material/barcode_scanner:")
+            st.toast(aviso, icon=":material/check:")
         q = st.session_state.get("buscar_producto", "")
         if q:
             res = buscar(activos, q, limite=12)
             if res.empty:
                 st.warning("No encontré ese producto. Revise el nombre o créelo en Inventario.")
         else:
-            st.caption("Más vendidos de los últimos 30 días")
-            hoy = local_date(now_utc())
-            v, i = analisis.filtrar(ctx.store.tabla(schema.VENTAS), ctx.store.tabla(schema.VENTA_ITEMS),
-                                    hoy - timedelta(days=30), hoy)
-            top = analisis.top_productos(i, 200).sort_values("unidades", ascending=False).head(12)
-            res = activos[activos["sku"].isin(top["sku"])] if not top.empty else activos.head(12)
-            if not top.empty:
-                orden = {s: k for k, s in enumerate(top["sku"])}
-                res = res.assign(_o=res["sku"].map(orden)).sort_values("_o")
+            st.caption("Más vendidos · toque para agregar")
+            res = _mas_vendidos(ctx, activos)
         cols = st.columns(3)
         for k, (_, p) in enumerate(res.iterrows()):
             with cols[k % 3]:
-                _boton_producto(p, stock.get(p["sku"], 0), f"{p['sku']}_{k}")
-
+                _tarjeta(p, disponibles.get(p["sku"], 0), f"{p['sku']}_{k}")
     with der:
-        _panel_cobro(ctx, activos, stock)
+        with st.container(border=True):
+            _cuenta(ctx, activos)
 
 
-def _panel_cobro(ctx: Ctx, activos, stock: dict[str, int]) -> None:
+def render(ctx: Ctx) -> None:
+    st.title("Vender", anchor=False)
+    _pantalla(ctx)
+
+
+def _cuenta(ctx: Ctx, activos) -> None:
     carro = _carrito()
-    st.subheader("Cuenta")
+    st.subheader("Cuenta", anchor=False)
     if not carro:
-        st.info("Agregue productos con el escáner o los botones.")
+        st.info("Escanee un producto o toque **+1** / **×6** en las tarjetas.", icon=":material/shopping_cart:")
         return
     try:
         lineas = cotizar(activos, [ItemCarrito(**it) for it in carro])
@@ -137,68 +169,64 @@ def _panel_cobro(ctx: Ctx, activos, stock: dict[str, int]) -> None:
         st.session_state[_CARRO] = []
         return
 
-    for k, (it, linea) in enumerate(zip(carro, lineas, strict=True)):
-        c1, c2, c3 = st.columns([2.4, 1.1, 0.5], vertical_alignment="center")
+    for k, linea in enumerate(lineas):
         unidad = f"paq. ×{linea.unidades // linea.cantidad}" if linea.modo == "paquete" else "und."
-        c1.markdown(f"**{linea.nombre}**  \n{unidad} · {cop(linea.precio_unitario)} → **{cop(linea.total_linea)}**")
-        nueva = c2.number_input("Cant.", min_value=1, max_value=999, value=int(it["cantidad"]), step=1,
-                                key=f"cant_{k}_{it['sku']}_{it['modo']}", label_visibility="collapsed")
-        if nueva != it["cantidad"]:
-            it["cantidad"] = int(nueva)
-            st.rerun()
-        if c3.button("", icon=":material/delete:", key=f"del_{k}", help="Quitar"):
-            carro.pop(k)
-            st.rerun()
+        st.markdown(f"**{linea.nombre}**  \n{linea.cantidad} {unidad} × {cop(linea.precio_unitario)}")
+        b1, b2, b3, tot = st.columns([1, 1, 1, 2.4], gap="small", vertical_alignment="center")
+        tot.markdown(f"<div style='text-align:right;font-weight:700'>{cop(linea.total_linea)}</div>",
+                     unsafe_allow_html=True)
+        b1.button("", icon=":material/remove:", key=f"menos_{k}", on_click=_cambiar, args=(k, -1),
+                  disabled=linea.cantidad <= 1, help="Una menos")
+        b2.button("", icon=":material/add:", key=f"mas_{k}", on_click=_cambiar, args=(k, 1), help="Una más")
+        b3.button("", icon=":material/delete:", key=f"del_{k}", on_click=_quitar, args=(k,), help="Quitar")
 
     subtotal = sum(linea.total_linea for linea in lineas)
     st.divider()
-    descuento_txt = st.text_input("Descuento en pesos (opcional)", value="0", key="descuento")
+    with st.expander("Descuento"):
+        st.text_input("Descuento en pesos", value="0", key="descuento")
     try:
-        descuento = parse_pesos(descuento_txt or "0")
+        descuento = parse_pesos(st.session_state.get("descuento", "0") or "0")
     except DineroInvalidoError:
         st.error("El descuento debe ser un valor en pesos sin decimales.")
         return
     total = max(subtotal - descuento, 0)
-    st.markdown(f"Subtotal {cop(subtotal)}" + (f" · descuento −{cop(descuento)}" if descuento else ""))
+    if descuento:
+        st.markdown(f"Subtotal {cop(subtotal)} · descuento −{cop(descuento)}")
     st.markdown(f"## Total {cop(total)}")
 
-    medio = st.segmented_control("Medio de pago", schema.MEDIOS_PAGO, default="Efectivo", key="medio_pago")
+    medio = st.pills("Medio de pago", schema.MEDIOS_PAGO, default="Efectivo", key="medio_pago")
     recibido = 0
     if medio == "Efectivo":
-        sugeridos = sorted({total, -(-total // 10000) * 10000, -(-total // 50000) * 50000, -(-total // 100000) * 100000})
-        recibido_txt = st.text_input("Recibido", value=str(st.session_state.get("recibido_rapido", total)),
-                                     key=f"recibido_{total}")
-        st.caption("Rápido: " + " · ".join(cop(s) for s in sugeridos))
-        bcols = st.columns(len(sugeridos))
-        for b, s in zip(bcols, sugeridos, strict=True):
-            if b.button(cop(s), key=f"r_{s}", width="stretch"):
-                st.session_state["recibido_rapido"] = s
-                st.session_state.pop(f"recibido_{total}", None)
-                st.rerun()
-        try:
-            recibido = parse_pesos(recibido_txt or "0")
-        except DineroInvalidoError:
-            st.error("El valor recibido debe ser en pesos sin decimales.")
-            return
+        sugeridos = sorted({total, -(-total // 10000) * 10000, -(-total // 50000) * 50000})
+        elegido = st.pills("Le entregaron", [cop(s) for s in sugeridos] + ["Otro valor"], key=f"rapido_{total}",
+                           default=cop(sugeridos[0]))
+        if elegido == "Otro valor":
+            try:
+                recibido = parse_pesos(st.text_input("Valor recibido", value=str(total), key=f"otro_{total}") or "0")
+            except DineroInvalidoError:
+                st.error("El valor recibido debe ser en pesos sin decimales.")
+                return
+        elif elegido:
+            recibido = parse_pesos(elegido)
+        else:
+            recibido = total
         if recibido >= total:
             st.markdown(f"### Cambio: {cop(recibido - total)}")
         else:
             st.warning(f"Faltan {cop(total - recibido)}.")
 
     exigir = ctx.cfg.get("venta.verificar_edad", "si") == "si"
-    edad = st.checkbox("Verifiqué que el cliente es mayor de edad", key="edad_ok") if exigir else True
-    c1, c2 = st.columns([2, 1])
-    if c1.button("Cobrar", type="primary", width="stretch", icon=":material/payments:", disabled=medio is None):
+    edad = st.checkbox("Verifiqué que el cliente es **mayor de edad**", key="edad_ok") if exigir else True
+    if st.button("Cobrar " + cop(total), type="primary", width="stretch", icon=":material/payments:",
+                 disabled=medio is None):
         venta = ejecutar(
             lambda: registrar_venta(ctx.store, [ItemCarrito(**it) for it in carro], medio, descuento=descuento,
                                     recibido=recibido, edad_verificada=edad, exigir_edad=exigir)
         )
         if venta:
             st.session_state["ultima_venta"] = venta
-            for clave in (_CARRO, "descuento", "edad_ok", "recibido_rapido", "medio_pago"):
+            for clave in (_CARRO, "descuento", "edad_ok", "medio_pago", "buscar_producto"):
                 st.session_state.pop(clave, None)
-            st.rerun()
-    if c2.button("Vaciar", width="stretch"):
-        st.session_state[_CARRO] = []
-        st.rerun()
+            st.rerun(scope="fragment")
+    st.button("Vaciar cuenta", width="stretch", on_click=_vaciar)
     st.caption("Comprobante interno. La factura electrónica se emite con el facturador del negocio.")

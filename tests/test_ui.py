@@ -58,7 +58,7 @@ def test_venta_completa_desde_la_interfaz():
     assert not at.exception
     assert at.session_state["carrito"] == [{"sku": "LQ-0001", "modo": "unidad", "cantidad": 1}]
     at.checkbox(key="edad_ok").check().run()
-    cobrar = next(b for b in at.button if b.label == "Cobrar")
+    cobrar = next(b for b in at.button if b.label.startswith("Cobrar"))
     cobrar.click().run()
     assert not at.exception, at.exception
     assert at.session_state["ultima_venta"]["total"] == 52000

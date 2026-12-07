@@ -12,7 +12,7 @@ from views.contexto import Ctx, con_pesos, cop, ejecutar
 
 
 def render(ctx: Ctx) -> None:
-    st.title("Ventas")
+    st.title("Ventas", anchor=False)
     hoy = local_date(now_utc())
     c1, c2, c3 = st.columns([1.2, 1, 1])
     rango = c1.date_input("Fechas", value=(hoy - timedelta(days=6), hoy), max_value=hoy, format="DD/MM/YYYY")
@@ -64,7 +64,7 @@ def render(ctx: Ctx) -> None:
     venta = v.iloc[filas[0]].to_dict()
     items = ctx.store.tabla(schema.VENTA_ITEMS)
     items = items[items["venta_id"] == venta["id"]]
-    st.subheader(f"Venta V-{venta['id']}")
+    st.subheader(f"Venta V-{venta['id']}", anchor=False)
     d1, d2 = st.columns([1.3, 1])
     with d1:
         st.dataframe(
