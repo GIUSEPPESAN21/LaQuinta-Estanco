@@ -1,0 +1,136 @@
+"""Estructura de la base de datos del estanco.
+
+La base es un libro de Excel (`ESTANCO_DB.xlsx`) con una hoja por tabla.
+Vive en un repositorio privado de GitHub y la app la lee y la escribe con
+la API de contenidos usando el token guardado en `st.secrets`.
+
+Reglas de diseño:
+- El stock NO se guarda como número suelto: es la suma de `movimientos`.
+  Cada entrada, venta, anulación o ajuste deja una fila. Así el stock
+  siempre se puede auditar y nunca "se descuadra" sin explicación.
+- El dinero se guarda en pesos enteros (int).
+- Las fechas se guardan en ISO-8601 UTC con offset y, para los cortes,
+  la fecha local de Bogotá (`fecha_local`).
+"""
+from __future__ import annotations
+
+PRODUCTOS = "productos"
+MOVIMIENTOS = "movimientos"
+VENTAS = "ventas"
+VENTA_ITEMS = "venta_items"
+CIERRES_CAJA = "cierres_caja"
+CONFIG = "config"
+
+COLUMNAS: dict[str, list[str]] = {
+    PRODUCTOS: [
+        "sku",
+        "codigo_barras",
+        "nombre",
+        "categoria",
+        "presentacion",
+        "precio_venta",
+        "costo",
+        "stock_minimo",
+        "unidades_paquete",
+        "precio_paquete",
+        "activo",
+        "creado_utc",
+    ],
+    MOVIMIENTOS: [
+        "id",
+        "fecha_utc",
+        "fecha_local",
+        "sku",
+        "tipo",
+        "cantidad",
+        "costo_unitario",
+        "referencia",
+        "nota",
+    ],
+    VENTAS: [
+        "id",
+        "fecha_utc",
+        "fecha_local",
+        "hora_local",
+        "subtotal",
+        "descuento",
+        "total",
+        "costo_total",
+        "medio_pago",
+        "recibido",
+        "cambio",
+        "estado",
+        "motivo_anulacion",
+        "nota",
+    ],
+    VENTA_ITEMS: [
+        "venta_id",
+        "sku",
+        "nombre",
+        "modo",
+        "cantidad",
+        "unidades",
+        "precio_unitario",
+        "total_linea",
+        "costo_linea",
+    ],
+    CIERRES_CAJA: [
+        "id",
+        "fecha_local",
+        "cerrado_utc",
+        "base_inicial",
+        "ventas_efectivo",
+        "efectivo_esperado",
+        "efectivo_contado",
+        "diferencia",
+        "ventas_otros_medios",
+        "num_ventas",
+        "nota",
+    ],
+    CONFIG: ["clave", "valor"],
+}
+
+SHEET_NAMES: list[str] = list(COLUMNAS)
+
+# Columnas que siempre son enteros (pesos o unidades).
+COLUMNAS_ENTERAS: dict[str, set[str]] = {
+    PRODUCTOS: {"precio_venta", "costo", "stock_minimo", "unidades_paquete", "precio_paquete", "activo"},
+    MOVIMIENTOS: {"id", "cantidad", "costo_unitario"},
+    VENTAS: {"id", "subtotal", "descuento", "total", "costo_total", "recibido", "cambio"},
+    VENTA_ITEMS: {"venta_id", "cantidad", "unidades", "precio_unitario", "total_linea", "costo_linea"},
+    CIERRES_CAJA: {
+        "id",
+        "base_inicial",
+        "ventas_efectivo",
+        "efectivo_esperado",
+        "efectivo_contado",
+        "diferencia",
+        "ventas_otros_medios",
+        "num_ventas",
+    },
+    CONFIG: set(),
+}
+
+TIPOS_MOVIMIENTO = ("inicial", "entrada", "venta", "anulacion", "ajuste")
+
+MEDIOS_PAGO = ("Efectivo", "Nequi", "Daviplata", "Transferencia", "Datáfono")
+
+CATEGORIAS = (
+    "Aguardiente",
+    "Ron",
+    "Whisky",
+    "Vodka",
+    "Tequila",
+    "Vino",
+    "Cerveza",
+    "Gaseosa y agua",
+    "Energizante",
+    "Cigarrillos",
+    "Pasabocas",
+    "Hielo",
+    "Otros",
+)
+
+
+def columnas(nombre: str) -> list[str]:
+    return list(COLUMNAS[nombre])

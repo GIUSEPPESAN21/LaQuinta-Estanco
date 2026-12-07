@@ -1,0 +1,36 @@
+# Marca de Estanco La Quinta: dorado, negro y blanco.
+# Dorado oscuro (#8C6A14) como primario para que el texto blanco de los
+# botones tenga contraste suficiente; el dorado claro (#D4AF37) solo va
+# sobre negro (barra lateral).
+[theme]
+base = "light"
+primaryColor = "#8C6A14"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F7F2E4"
+textColor = "#141414"
+linkColor = "#8C6A14"
+baseRadius = "10px"
+showWidgetBorder = true
+metricValueFontSize = "1.8rem"
+metricValueFontWeight = 700
+dataframeHeaderBackgroundColor = "#141414"
+dataframeHeaderTextColor = "#F5E6B8"
+chartCategoricalColors = ["#8C6A14", "#141414", "#D4AF37", "#6B6B6B", "#B89B5E", "#3D3D3D"]
+
+[theme.sidebar]
+backgroundColor = "#141414"
+secondaryBackgroundColor = "#262626"
+textColor = "#F5E6B8"
+primaryColor = "#D4AF37"
+linkColor = "#D4AF37"
+
+[server]
+enableXsrfProtection = true
+maxUploadSize = 10
+
+[browser]
+gatherUsageStats = false
+
+[client]
+showErrorDetails = "none"
+toolbarMode = "minimal"

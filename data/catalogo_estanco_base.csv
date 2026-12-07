@@ -1,0 +1,78 @@
+categoria,nombre,presentacion,unidades_paquete,precio_ejemplo,precio_paquete_ejemplo,stock_minimo
+Aguardiente,Aguardiente Blanco del Valle,Botella 750 ml,1,52000,0,12
+Aguardiente,Aguardiente Blanco del Valle,Media 375 ml,1,28000,0,12
+Aguardiente,Aguardiente Blanco del Valle,Garrafa 2000 ml,1,125000,0,3
+Aguardiente,Aguardiente Blanco del Valle sin azúcar,Botella 750 ml,1,54000,0,8
+Aguardiente,Aguardiente Blanco del Valle sin azúcar,Media 375 ml,1,29000,0,8
+Aguardiente,Aguardiente Antioqueño tapa azul (sin azúcar),Botella 750 ml,1,62000,0,8
+Aguardiente,Aguardiente Antioqueño tapa azul (sin azúcar),Media 375 ml,1,34000,0,8
+Aguardiente,Aguardiente Antioqueño tapa roja,Botella 750 ml,1,60000,0,6
+Aguardiente,Aguardiente Néctar Club,Botella 750 ml,1,50000,0,4
+Aguardiente,Aguardiente Amarillo de Manzanares,Botella 750 ml,1,55000,0,4
+Ron,Ron Viejo de Caldas 3 años,Botella 750 ml,1,62000,0,8
+Ron,Ron Viejo de Caldas 3 años,Media 375 ml,1,34000,0,8
+Ron,Ron Medellín Añejo 3 años,Botella 750 ml,1,62000,0,6
+Ron,Ron Medellín Añejo 3 años,Media 375 ml,1,34000,0,6
+Ron,Ron Medellín 8 años,Botella 750 ml,1,95000,0,3
+Ron,Ron Viejo de Caldas Carta de Oro 5 años,Botella 750 ml,1,85000,0,3
+Ron,Bacardí Carta Blanca,Botella 750 ml,1,68000,0,3
+Ron,Havana Club Añejo 3 años,Botella 700 ml,1,85000,0,2
+Whisky,Old Parr 12 años,Botella 750 ml,1,175000,0,4
+Whisky,Old Parr 12 años,Media 375 ml,1,95000,0,3
+Whisky,Buchanan's Deluxe 12 años,Botella 750 ml,1,180000,0,4
+Whisky,Buchanan's Master,Botella 750 ml,1,215000,0,2
+Whisky,Johnnie Walker Red Label,Botella 700 ml,1,95000,0,3
+Whisky,Johnnie Walker Black Label 12 años,Botella 700 ml,1,175000,0,2
+Whisky,Chivas Regal 12 años,Botella 700 ml,1,165000,0,2
+Whisky,Something Special,Botella 750 ml,1,95000,0,3
+Whisky,Grant's Triple Wood,Botella 700 ml,1,75000,0,2
+Whisky,Jack Daniel's Old No. 7,Botella 700 ml,1,155000,0,2
+Vodka,Absolut Original,Botella 750 ml,1,98000,0,2
+Vodka,Smirnoff No. 21,Botella 700 ml,1,62000,0,3
+Tequila,José Cuervo Especial Reposado,Botella 750 ml,1,110000,0,2
+Tequila,Olmeca Blanco,Botella 750 ml,1,90000,0,2
+Tequila,Don Julio Blanco,Botella 700 ml,1,245000,0,1
+Vino,Gato Negro Cabernet Sauvignon,Botella 750 ml,1,38000,0,4
+Vino,Casillero del Diablo Cabernet Sauvignon,Botella 750 ml,1,62000,0,3
+Vino,Santa Rita 120 Cabernet Sauvignon,Botella 750 ml,1,40000,0,3
+Vino,Frontera Cabernet Sauvignon,Botella 750 ml,1,36000,0,3
+Cerveza,Águila,Lata 330 ml,6,3500,20000,48
+Cerveza,Águila,Botella retornable 330 ml (canasta x30),30,3000,85000,60
+Cerveza,Águila Light,Lata 330 ml,6,3500,20000,36
+Cerveza,Poker,Lata 330 ml,6,3500,20000,48
+Cerveza,Poker,Botella retornable 330 ml (canasta x30),30,3000,85000,60
+Cerveza,Club Colombia Dorada,Lata 330 ml,6,4500,26000,36
+Cerveza,Club Colombia Dorada,Botella 330 ml,6,4500,26000,24
+Cerveza,Costeña,Lata 330 ml,6,3200,18500,24
+Cerveza,Pilsen,Lata 330 ml,6,3500,20000,24
+Cerveza,Andina,Lata 330 ml,6,3000,17000,24
+Cerveza,Andina Light,Lata 330 ml,6,3000,17000,24
+Cerveza,Corona Extra,Botella 355 ml,6,6000,34000,24
+Cerveza,Stella Artois,Lata 330 ml,6,5500,31000,12
+Cerveza,Budweiser,Lata 330 ml,6,4000,23000,24
+Cerveza,Heineken,Lata 330 ml,6,5000,28000,12
+Cerveza,Cola & Pola (refajo),Lata 330 ml,6,3500,20000,12
+Cerveza,Smirnoff Ice,Lata 350 ml,6,6000,34000,12
+Gaseosa y agua,Coca-Cola,Botella 400 ml,1,3500,0,24
+Gaseosa y agua,Coca-Cola,Botella 1.5 L,1,7000,0,12
+Gaseosa y agua,Postobón Manzana,Botella 400 ml,1,3000,0,12
+Gaseosa y agua,Colombiana,Botella 400 ml,1,3000,0,12
+Gaseosa y agua,Ginger Ale Canada Dry,Botella 400 ml,1,3500,0,12
+Gaseosa y agua,Soda Bretaña,Botella 300 ml,1,3000,0,12
+Gaseosa y agua,Agua Cristal,Botella 600 ml,1,2500,0,24
+Gaseosa y agua,Pony Malta,Botella 330 ml,1,3000,0,12
+Gaseosa y agua,Hatsu Soda,Botella 400 ml,1,4500,0,6
+Energizante,Red Bull,Lata 250 ml,1,7500,0,12
+Energizante,Vive 100,Botella 380 ml,1,3000,0,24
+Energizante,Speed Max,Lata 310 ml,1,3500,0,12
+Cigarrillos,Marlboro Rojo,Cajetilla x20,1,12000,0,10
+Cigarrillos,Lucky Strike,Cajetilla x20,1,10000,0,10
+Cigarrillos,Mustang,Cajetilla x20,1,8000,0,10
+Pasabocas,Papas Margarita Natural,Paquete 105 g,1,5500,0,12
+Pasabocas,Doritos Mega Queso,Paquete 145 g,1,7000,0,8
+Pasabocas,Manimoto,Paquete 50 g,1,2500,0,12
+Pasabocas,Chicharrones Natuchips,Paquete 60 g,1,3500,0,8
+Hielo,Hielo en bolsa,Bolsa 2 kg,1,4000,0,10
+Hielo,Hielo en bolsa,Bolsa 5 kg,1,8000,0,6
+Otros,Vasos desechables 7 oz,Paquete x50,1,6000,0,6
+Otros,Limón Tahití,Unidad,1,500,0,30

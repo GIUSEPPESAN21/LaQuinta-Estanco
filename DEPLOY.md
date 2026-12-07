@@ -1,0 +1,53 @@
+# Despliegue
+
+La app vive en Streamlit Community Cloud y los datos en un repositorio
+**privado** de GitHub (`LaQuinta-Database`). La app entra a esa base con un
+token que se guarda **solo** en los secrets de Streamlit.
+
+## 1. Repositorio de datos
+
+1. Crear el repositorio privado `GIUSEPPESAN21/LaQuinta-Database` con un README
+   (la rama `main` debe existir).
+2. No hace falta subir nada más: la app crea `ESTANCO_DB.xlsx` la primera vez
+   que se guarda algo (por ejemplo, al cargar la demostración).
+
+## 2. Crear el token
+
+1. GitHub → Settings → Developer settings → Personal access tokens →
+   **Fine-grained tokens** → *Generate new token*
+   (https://github.com/settings/personal-access-tokens/new).
+2. Nombre: `laquinta-streamlit`. Vencimiento: 1 año (anotar la fecha para renovarlo).
+3. Resource owner: `GIUSEPPESAN21`.
+4. Repository access: **Only select repositories** → `LaQuinta-Database`.
+5. Permissions → Repository permissions → **Contents: Read and write**
+   (Metadata queda en solo lectura automáticamente).
+6. Generar y copiar el token (`github_pat_...`). No se vuelve a mostrar.
+
+El token solo puede leer y escribir ese repositorio de datos: si se filtra,
+no da acceso al código ni a otros clientes.
+
+## 3. Crear la app en Streamlit Community Cloud
+
+1. https://share.streamlit.io → **Create app** → *Deploy a public app from GitHub*.
+2. Repository: `GIUSEPPESAN21/LaQuinta-Estanco`, Branch: `main`, Main file: `app.py`.
+3. App URL: `laquinta-estanco` (queda `https://laquinta-estanco.streamlit.app`).
+4. Advanced settings → Python 3.12 → **Secrets**: pegar el contenido de
+   `.streamlit/secrets.toml.example` con los valores reales
+   (`APP_PASSWORD`, `GITHUB_TOKEN`, `GITHUB_REPO`).
+5. Deploy. Entrar con la clave, ir a **Hoy** y pulsar *Cargar datos de demostración*.
+
+Si el repositorio de código es privado, Streamlit pide permiso para leer
+repositorios privados la primera vez.
+
+## 4. Antes de operar con datos reales
+
+1. Inventario → Carga masiva → descargar la plantilla con el catálogo base,
+   llenar precios, costos y stock reales, y subirla.
+2. Ajustes → *Empezar con datos reales* (borra ventas y movimientos del demo).
+3. Cambiar `APP_PASSWORD` por una clave del negocio.
+
+## Suspensión por inactividad
+
+Community Cloud duerme las apps sin visitas. Para clientes con SAVA Care,
+agregar la URL al robot que mantiene activas las apps de SAVA
+(`tools/despertar_apps.py` en el repositorio `sava-web`).

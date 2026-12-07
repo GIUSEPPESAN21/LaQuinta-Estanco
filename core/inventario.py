@@ -1,0 +1,339 @@
+"""Productos, stock, entradas de mercancía, ajustes y pedido sugerido.
+
+Invariante: `stock(sku) = Σ movimientos.cantidad` y nunca es negativo.
+"""
+from __future__ import annotations
+
+import math
+import unicodedata
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+import pandas as pd
+
+from core import schema
+from core.money import round_half_up_pesos
+from core.storage import Store, Transaccion
+from core.textos import limpiar
+from core.timeutil import local_date, now_utc, to_iso_utc
+
+
+class InventarioError(ValueError):
+    """Dato de inventario inválido (mensaje listo para mostrar)."""
+
+
+@dataclass
+class ProductoNuevo:
+    nombre: str
+    categoria: str
+    presentacion: str
+    precio_venta: int
+    costo: int
+    stock_minimo: int = 0
+    codigo_barras: str = ""
+    unidades_paquete: int = 1
+    precio_paquete: int = 0
+    stock_inicial: int = 0
+
+
+# --------------------------------------------------------------- utilidades
+def normalizar(texto: str) -> str:
+    sin_tildes = unicodedata.normalize("NFKD", str(texto)).encode("ascii", "ignore").decode()
+    return " ".join(sin_tildes.lower().split())
+
+
+def etiqueta(nombre: str, presentacion: str) -> str:
+    """Nombre para mostrar: «Águila · Lata 330 ml»."""
+    return f"{nombre} · {presentacion}" if presentacion else str(nombre)
+
+
+def stock_por_sku(movimientos: pd.DataFrame) -> dict[str, int]:
+    if movimientos.empty:
+        return {}
+    return {str(k): int(v) for k, v in movimientos.groupby("sku")["cantidad"].sum().items()}
+
+
+def _mov(tx: Transaccion, sku: str, tipo: str, cantidad: int, costo: int, ref: str, nota: str, ahora: datetime) -> dict:
+    if tipo not in schema.TIPOS_MOVIMIENTO:
+        raise InventarioError(f"Tipo de movimiento inválido: {tipo}")
+    return {
+        "id": tx.siguiente_id(schema.MOVIMIENTOS),
+        "fecha_utc": to_iso_utc(ahora),
+        "fecha_local": local_date(ahora).isoformat(),
+        "sku": sku,
+        "tipo": tipo,
+        "cantidad": int(cantidad),
+        "costo_unitario": int(costo),
+        "referencia": ref,
+        "nota": limpiar(nota),
+    }
+
+
+def _validar_enteros(**valores: int) -> None:
+    for nombre, v in valores.items():
+        if isinstance(v, bool) or not isinstance(v, int):
+            raise InventarioError(f"{nombre} debe ser un número entero.")
+        if v < 0:
+            raise InventarioError(f"{nombre} no puede ser negativo.")
+
+
+def _siguiente_sku(productos: pd.DataFrame) -> str:
+    nums = [int(s[3:]) for s in productos["sku"] if str(s).startswith("LQ-") and str(s)[3:].isdigit()]
+    return f"LQ-{(max(nums) + 1 if nums else 1):04d}"
+
+
+def _producto(productos: pd.DataFrame, sku: str) -> pd.Series:
+    fila = productos[productos["sku"] == sku]
+    if fila.empty:
+        raise InventarioError(f"No existe el producto {sku}.")
+    return fila.iloc[0]
+
+
+# ---------------------------------------------------------------- productos
+def crear_producto(store: Store, p: ProductoNuevo, ahora: datetime | None = None) -> str:
+    ahora = ahora or now_utc()
+    with store.transaction(f"Nuevo producto: {limpiar(p.nombre, 60)}") as tx:
+        return _agregar_producto(tx, p, ahora)
+
+
+def crear_productos_lote(store: Store, productos: list[ProductoNuevo], ahora: datetime | None = None) -> list[str]:
+    """Carga masiva en UNA sola transacción: o entran todos o ninguno."""
+    ahora = ahora or now_utc()
+    if not productos:
+        raise InventarioError("No hay productos para cargar.")
+    with store.transaction(f"Carga masiva de {len(productos)} productos") as tx:
+        skus = []
+        for k, p in enumerate(productos, start=1):
+            try:
+                skus.append(_agregar_producto(tx, p, ahora))
+            except InventarioError as exc:
+                raise InventarioError(f"Producto {k} ({p.nombre}): {exc}") from exc
+        return skus
+
+
+def _agregar_producto(tx: Transaccion, p: ProductoNuevo, ahora: datetime) -> str:
+    nombre = limpiar(p.nombre, 120)
+    if not nombre:
+        raise InventarioError("El nombre del producto es obligatorio.")
+    _validar_enteros(
+        precio_venta=p.precio_venta,
+        costo=p.costo,
+        stock_minimo=p.stock_minimo,
+        precio_paquete=p.precio_paquete,
+        stock_inicial=p.stock_inicial,
+    )
+    if p.precio_venta == 0:
+        raise InventarioError("El precio de venta debe ser mayor que cero.")
+    if not isinstance(p.unidades_paquete, int) or p.unidades_paquete < 1:
+        raise InventarioError("Las unidades por paquete deben ser 1 o más.")
+    if p.unidades_paquete > 1 and p.precio_paquete <= 0:
+        raise InventarioError("Si el producto se vende por paquete, ponga el precio del paquete.")
+    codigo = limpiar(p.codigo_barras, 40)
+    presentacion = limpiar(p.presentacion, 40)
+    productos = tx.tabla(schema.PRODUCTOS)
+    if codigo and (productos["codigo_barras"] == codigo).any():
+        raise InventarioError(f"El código de barras {codigo} ya está asignado a otro producto.")
+    claves = (productos["nombre"] + " " + productos["presentacion"]).map(normalizar)
+    if (claves == normalizar(f"{nombre} {presentacion}")).any():
+        raise InventarioError(f"Ya existe «{nombre}» en presentación «{presentacion}».")
+    sku = _siguiente_sku(productos)
+    tx.agregar(
+        schema.PRODUCTOS,
+        [
+            {
+                "sku": sku,
+                "codigo_barras": codigo,
+                "nombre": nombre,
+                "categoria": limpiar(p.categoria, 40) or "Otros",
+                "presentacion": presentacion,
+                "precio_venta": p.precio_venta,
+                "costo": p.costo,
+                "stock_minimo": p.stock_minimo,
+                "unidades_paquete": p.unidades_paquete,
+                "precio_paquete": p.precio_paquete if p.unidades_paquete > 1 else 0,
+                "activo": 1,
+                "creado_utc": to_iso_utc(ahora),
+            }
+        ],
+    )
+    if p.stock_inicial > 0:
+        tx.agregar(
+            schema.MOVIMIENTOS,
+            [_mov(tx, sku, "inicial", p.stock_inicial, p.costo, "", "Stock inicial", ahora)],
+        )
+    return sku
+
+
+CAMPOS_EDITABLES = {
+    "nombre",
+    "categoria",
+    "presentacion",
+    "precio_venta",
+    "costo",
+    "stock_minimo",
+    "codigo_barras",
+    "unidades_paquete",
+    "precio_paquete",
+    "activo",
+}
+
+
+def editar_producto(store: Store, sku: str, cambios: dict) -> None:
+    desconocidos = set(cambios) - CAMPOS_EDITABLES
+    if desconocidos:
+        raise InventarioError(f"Campos no editables: {', '.join(sorted(desconocidos))}")
+    with store.transaction(f"Edita producto {sku}") as tx:
+        productos = tx.tabla(schema.PRODUCTOS)
+        idx = productos.index[productos["sku"] == sku]
+        if len(idx) == 0:
+            raise InventarioError(f"No existe el producto {sku}.")
+        i = idx[0]
+        for campo, valor in cambios.items():
+            if campo in schema.COLUMNAS_ENTERAS[schema.PRODUCTOS]:
+                _validar_enteros(**{campo: valor})
+            else:
+                valor = limpiar(valor, 120)
+            if campo == "codigo_barras" and valor:
+                otros = productos[(productos["codigo_barras"] == valor) & (productos["sku"] != sku)]
+                if not otros.empty:
+                    raise InventarioError(f"El código {valor} ya es de «{otros.iloc[0]['nombre']}».")
+            if campo == "nombre" and not valor:
+                raise InventarioError("El nombre no puede quedar vacío.")
+            productos.at[i, campo] = valor
+        fila = productos.loc[i]
+        if int(fila["precio_venta"]) <= 0:
+            raise InventarioError("El precio de venta debe ser mayor que cero.")
+        if int(fila["unidades_paquete"]) < 1:
+            raise InventarioError("Las unidades por paquete deben ser 1 o más.")
+        if int(fila["unidades_paquete"]) > 1 and int(fila["precio_paquete"]) <= 0:
+            raise InventarioError("Si el producto se vende por paquete, ponga el precio del paquete.")
+        tx.reemplazar(schema.PRODUCTOS, productos)
+
+
+# ------------------------------------------------------------ movimientos
+def registrar_entrada(
+    store: Store,
+    sku: str,
+    unidades: int,
+    costo_unitario: int,
+    nota: str = "",
+    ahora: datetime | None = None,
+) -> None:
+    """Entrada de mercancía (compra al proveedor). Actualiza el costo promedio ponderado."""
+    ahora = ahora or now_utc()
+    _validar_enteros(unidades=unidades, costo_unitario=costo_unitario)
+    if unidades == 0:
+        raise InventarioError("La cantidad de la entrada debe ser mayor que cero.")
+    with store.transaction(f"Entrada de mercancía {sku} +{unidades}") as tx:
+        productos = tx.tabla(schema.PRODUCTOS)
+        prod = _producto(productos, sku)
+        stock = stock_por_sku(tx.tabla(schema.MOVIMIENTOS)).get(sku, 0)
+        costo_prev = int(prod["costo"])
+        total_unidades = max(stock, 0) + unidades
+        nuevo_costo = round_half_up_pesos(
+            (max(stock, 0) * costo_prev + unidades * costo_unitario) / total_unidades
+        ) if total_unidades else costo_unitario
+        productos.loc[productos["sku"] == sku, "costo"] = nuevo_costo
+        tx.reemplazar(schema.PRODUCTOS, productos)
+        tx.agregar(schema.MOVIMIENTOS, [_mov(tx, sku, "entrada", unidades, costo_unitario, "", nota, ahora)])
+
+
+def ajustar_stock(store: Store, sku: str, stock_contado: int, motivo: str, ahora: datetime | None = None) -> int:
+    """Ajuste por conteo físico (rotura, merma, error). Devuelve la diferencia aplicada."""
+    ahora = ahora or now_utc()
+    _validar_enteros(stock_contado=stock_contado)
+    motivo = limpiar(motivo)
+    if not motivo:
+        raise InventarioError("Escriba el motivo del ajuste (por ejemplo: botella rota).")
+    with store.transaction(f"Ajuste de stock {sku}") as tx:
+        prod = _producto(tx.tabla(schema.PRODUCTOS), sku)
+        stock = stock_por_sku(tx.tabla(schema.MOVIMIENTOS)).get(sku, 0)
+        diferencia = stock_contado - stock
+        if diferencia == 0:
+            raise InventarioError("El conteo es igual al stock del sistema; no hay nada que ajustar.")
+        tx.agregar(
+            schema.MOVIMIENTOS,
+            [_mov(tx, sku, "ajuste", diferencia, int(prod["costo"]), "", motivo, ahora)],
+        )
+    return diferencia
+
+
+# ------------------------------------------------------------------ vistas
+def tabla_inventario(productos: pd.DataFrame, movimientos: pd.DataFrame, solo_activos: bool = True) -> pd.DataFrame:
+    stock = stock_por_sku(movimientos)
+    df = productos.copy()
+    if solo_activos:
+        df = df[df["activo"] == 1]
+    df["stock"] = df["sku"].map(lambda s: stock.get(s, 0)).astype("int64")
+    df["valor_costo"] = (df["stock"] * df["costo"]).astype("int64")
+    df["margen_pct"] = [
+        (int(round((pv - c) * 100 / pv)) if pv else 0) for pv, c in zip(df["precio_venta"], df["costo"], strict=True)
+    ]
+    df["estado"] = [
+        "Agotado" if s <= 0 else ("Bajo mínimo" if s <= m else "OK") for s, m in zip(df["stock"], df["stock_minimo"], strict=True)
+    ]
+    return df.reset_index(drop=True)
+
+
+def buscar(productos: pd.DataFrame, consulta: str, limite: int = 12) -> pd.DataFrame:
+    """Código de barras exacto primero; si no, todas las palabras en nombre/categoría/presentación."""
+    q = str(consulta or "").strip()
+    activos = productos[productos["activo"] == 1]
+    if not q:
+        return activos.head(0)
+    exacto = activos[(activos["codigo_barras"] == q) | (activos["sku"].str.upper() == q.upper())]
+    if not exacto.empty:
+        return exacto
+    palabras = normalizar(q).split()
+    texto = (activos["nombre"] + " " + activos["categoria"] + " " + activos["presentacion"]).map(normalizar)
+    mascara = texto.map(lambda t: all(p in t for p in palabras))
+    return activos[mascara].head(limite)
+
+
+def pedido_sugerido(
+    productos: pd.DataFrame,
+    movimientos: pd.DataFrame,
+    ahora: datetime | None = None,
+    dias_historia: int = 14,
+    dias_cobertura: int = 7,
+) -> pd.DataFrame:
+    """Qué pedir: objetivo = stock mínimo + venta diaria promedio × días de cobertura."""
+    ahora = ahora or now_utc()
+    inv = tabla_inventario(productos, movimientos)
+    hoy = local_date(ahora)
+    desde = (hoy - timedelta(days=dias_historia)).isoformat()
+    ventas = movimientos[(movimientos["tipo"].isin(["venta", "anulacion"])) & (movimientos["fecha_local"] >= desde)]
+    vendidas = (-ventas.groupby("sku")["cantidad"].sum()).to_dict() if not ventas.empty else {}
+    filas = []
+    for _, r in inv.iterrows():
+        prom = max(vendidas.get(r["sku"], 0), 0) / dias_historia
+        objetivo = int(r["stock_minimo"]) + math.ceil(prom * dias_cobertura)
+        sugerido = max(objetivo - int(r["stock"]), 0)
+        if sugerido > 0 and (int(r["stock"]) <= int(r["stock_minimo"]) or prom > 0):
+            paquetes = math.ceil(sugerido / int(r["unidades_paquete"])) if int(r["unidades_paquete"]) > 1 else 0
+            filas.append(
+                {
+                    "sku": r["sku"],
+                    "nombre": etiqueta(r["nombre"], r["presentacion"]),
+                    "categoria": r["categoria"],
+                    "stock": int(r["stock"]),
+                    "stock_minimo": int(r["stock_minimo"]),
+                    "venta_diaria": round(prom, 1),
+                    "pedir_unidades": sugerido,
+                    "pedir_paquetes": paquetes,
+                    "costo_estimado": sugerido * int(r["costo"]),
+                }
+            )
+    cols = [
+        "sku",
+        "nombre",
+        "categoria",
+        "stock",
+        "stock_minimo",
+        "venta_diaria",
+        "pedir_unidades",
+        "pedir_paquetes",
+        "costo_estimado",
+    ]
+    df = pd.DataFrame(filas, columns=cols)
+    return df.sort_values(["stock", "venta_diaria"], ascending=[True, False]).reset_index(drop=True)
