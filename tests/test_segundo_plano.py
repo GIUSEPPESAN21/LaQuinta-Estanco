@@ -31,13 +31,13 @@ def _agregar(store: Store, k: int) -> None:
 
 
 def test_confirma_al_instante_y_agrupa_guardados():
-    b = LentoBackend(demora=0.2)
+    b = LentoBackend(demora=0.5)
     s = Store(b, guardar_en_segundo_plano=True)
     s.cargar()
     inicio = time.perf_counter()
     for k in range(5):
         _agregar(s, k)
-    assert time.perf_counter() - inicio < 0.15  # no espera a la nube
+    assert time.perf_counter() - inicio < 0.45  # 5 guardados directos tardarían 2,5 s
     assert len(s.tabla(schema.CONFIG)) == 5
     assert s.estado_sync().pendiente
     assert s.esperar_guardado(5)
