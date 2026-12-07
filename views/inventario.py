@@ -18,6 +18,7 @@ from core.inventario import (
 )
 from core.money import DineroInvalidoError, parse_pesos
 from views.contexto import Ctx, con_pesos, cop, ejecutar, inventario, pedido, stock
+from views.ui import encabezado
 
 
 def _excel(df: pd.DataFrame, hoja: str) -> bytes:
@@ -48,7 +49,7 @@ def _selector(ctx: Ctx, key: str, solo_activos: bool = True):
 
 
 def render(ctx: Ctx) -> None:
-    st.title("Inventario", anchor=False)
+    encabezado("Inventario", "Qué hay, qué falta y qué pedir")
     t = st.tabs(["Existencias", "Qué pedir", "Entrada de mercancía", "Ajuste por conteo", "Nuevo producto",
                  "Editar producto", "Carga masiva"])
     with t[0]:

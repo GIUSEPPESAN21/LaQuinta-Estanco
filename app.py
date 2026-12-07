@@ -6,17 +6,17 @@ import streamlit as st
 from core import auth
 from views import ajustes, caja, inicio, inventario, reportes, vender, ventas
 from views.contexto import estado_guardado, hay_nube, obtener_ctx, secreto
+from views.ui import encabezado, estilos, sello_sava
 
 st.set_page_config(page_title="Estanco La Quinta · SAVA Stock", page_icon=":material/liquor:", layout="wide")
-# Menos espacio vacío arriba: más contenido a la vista (solo selectores data-testid estables).
-st.html("<style>[data-testid='stMainBlockContainer']{padding-top:2.2rem;padding-bottom:2rem}</style>")
+estilos()
 
 
 def _login(nombre: str) -> None:
-    _, centro, _ = st.columns([1, 1.2, 1])
+    _, centro, _ = st.columns([1, 1.3, 1])
     with centro:
-        st.markdown(f"## {nombre}")
-        st.caption("Inventario y ventas · SAVA Stock")
+        st.write("")
+        encabezado(nombre, "Inventario y ventas · SAVA Stock")
         configurada = secreto("APP_PASSWORD")
         if not configurada and not hay_nube():
             configurada = "demo"
@@ -46,9 +46,9 @@ def main() -> None:
         _login(nombre)
         return
 
+    st.logo("assets/logo.svg", size="large", icon_image="assets/icono.svg")
     with st.sidebar:
-        st.markdown(f"### {nombre}")
-        st.caption(ctx.cfg.get("negocio.ciudad", ""))
+        st.caption(f"{nombre} · {ctx.cfg.get('negocio.ciudad', '')}")
         if ctx.es_demo:
             st.warning("Datos de demostración", icon=":material/science:")
         if not ctx.en_la_nube:
@@ -70,7 +70,7 @@ def main() -> None:
         if st.button("Salir", icon=":material/logout:", width="stretch"):
             st.session_state.clear()
             st.rerun()
-        st.caption("SAVA Stock · hecho por SAVA Software")
+        sello_sava(fondo_oscuro=True)
     nav.run()
 
 

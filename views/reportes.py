@@ -9,6 +9,7 @@ import streamlit as st
 from core import analisis, ia, reporte_pdf, schema
 from core.timeutil import hora_colombiana, local_date, now_utc
 from views.contexto import Ctx, con_pesos, cop, pedido, secreto
+from views.ui import encabezado
 
 _DORADO = "#8C6A14"
 _CFG = {"displayModeBar": False}
@@ -44,7 +45,7 @@ def _barras(df, x, y, titulo, horizontal=False):
 
 
 def render(ctx: Ctx) -> None:
-    st.title("Reportes e IA", anchor=False)
+    encabezado("Reportes e IA", "Cómo va el negocio, en números y en palabras")
     ahora = now_utc()
     hoy = local_date(ahora)
     rango = _rango(hoy)

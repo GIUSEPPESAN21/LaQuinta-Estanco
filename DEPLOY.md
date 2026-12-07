@@ -46,6 +46,18 @@ repositorios privados la primera vez.
 2. Ajustes → *Empezar con datos reales* (borra ventas y movimientos del demo).
 3. Cambiar `APP_PASSWORD` por una clave del negocio.
 
+## Lo que se ve de Streamlit
+
+El programa oculta con CSS los íconos de arriba a la derecha (menú ⋮, compartir, estrella, GitHub, editar).
+Lo que pone la plataforma **fuera** del programa no se puede quitar desde el código:
+
+- La insignia de abajo a la derecha con la foto y el enlace del perfil de quien desplegó la app
+  (Community Cloud la muestra a todos los visitantes).
+- El botón *Manage app*, que solo ve el dueño cuando entra con su cuenta.
+
+Para que no aparezca el perfil personal hay dos caminos: desplegar desde una cuenta de GitHub/Streamlit de la
+empresa, o alojar la app fuera de Community Cloud (con costo mensual).
+
 ## Suspensión por inactividad
 
 Community Cloud duerme las apps sin visitas. Para clientes con SAVA Care,

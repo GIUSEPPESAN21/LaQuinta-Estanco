@@ -9,10 +9,11 @@ from core import schema
 from core.timeutil import local_date, now_utc
 from core.ventas import anular_venta, enlace_whatsapp, recibo_texto
 from views.contexto import Ctx, con_pesos, cop, ejecutar
+from views.ui import encabezado
 
 
 def render(ctx: Ctx) -> None:
-    st.title("Ventas", anchor=False)
+    encabezado("Ventas", "Historial, recibos y anulaciones")
     hoy = local_date(now_utc())
     c1, c2, c3 = st.columns([1.2, 1, 1])
     rango = c1.date_input("Fechas", value=(hoy - timedelta(days=6), hoy), max_value=hoy, format="DD/MM/YYYY")

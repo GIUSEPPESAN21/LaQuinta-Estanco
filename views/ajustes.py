@@ -6,10 +6,11 @@ import streamlit as st
 from core import config, demo
 from core.timeutil import BOGOTA, now_utc
 from views.contexto import Ctx, ejecutar
+from views.ui import encabezado, sello_sava
 
 
 def render(ctx: Ctx) -> None:
-    st.title("Ajustes", anchor=False)
+    encabezado("Ajustes", "Datos del negocio, respaldo y demostración")
 
     st.subheader("Datos del negocio", anchor=False)
     with st.form("negocio"):
@@ -71,9 +72,13 @@ def render(ctx: Ctx) -> None:
                 st.rerun()
 
     st.subheader("Acerca del programa", anchor=False)
-    st.markdown(
-        "**SAVA Stock** · suscripción, hecho por SAVA Software (Buga, Valle del Cauca).  \n"
-        "Incluye: marca del negocio, venta con código de barras, inventario con alertas de stock mínimo, "
-        "cuadre de caja, reportes en PDF y resumen con IA.  \n"
-        "SAVA no emite factura electrónica DIAN: trabaja junto al facturador del negocio."
-    )
+    with st.container(border=True):
+        izq, der = st.columns([1, 2.2], vertical_alignment="center")
+        with izq:
+            sello_sava(fondo_oscuro=False)
+        der.markdown(
+            "**SAVA Stock** · suscripción.  \n"
+            "Incluye: marca del negocio, venta con código de barras, inventario con alertas de stock mínimo, "
+            "cuadre de caja, reportes en PDF y resumen con IA. Soporte y mejoras con SAVA Care.  \n"
+            "SAVA no emite factura electrónica DIAN: trabaja junto al facturador del negocio."
+        )

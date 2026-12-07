@@ -8,13 +8,14 @@ import streamlit as st
 from core import analisis, caja, demo, schema
 from core.timeutil import hora_colombiana, local_date, now_utc
 from views.contexto import Ctx, con_pesos, cop, ejecutar, inventario, pedido
+from views.ui import encabezado
 
 
 def render(ctx: Ctx) -> None:
     ahora = now_utc()
     hoy = local_date(ahora)
-    st.title("Hoy", anchor=False)
-    st.caption(f"{ctx.cfg.get('negocio.nombre')} · {hora_colombiana(ahora)} (hora de Colombia)")
+    encabezado("Hoy", f"{hora_colombiana(ahora)} · hora de Colombia",
+               "Datos de demostración" if ctx.es_demo else ctx.cfg.get("negocio.ciudad", ""))
 
     productos = ctx.store.tabla(schema.PRODUCTOS)
     if productos.empty:
@@ -35,12 +36,13 @@ def render(ctx: Ctx) -> None:
     v_ant, i_ant = analisis.filtrar(ventas, items, mismo_dia, mismo_dia)
     k_ant = analisis.kpis(v_ant, i_ant)
 
-    c1, c2, c3, c4 = st.columns([1.3, 1, 1, 1])
-    c1.metric("Ventas de hoy", cop(k_hoy.ventas), delta=f"{cop(k_hoy.ventas - k_ant.ventas)} vs. semana pasada", delta_arrow="auto",
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Ventas de hoy", cop(k_hoy.ventas), delta=cop(k_hoy.ventas - k_ant.ventas), delta_arrow="auto",
               border=True)
-    c2.metric("Número de ventas", k_hoy.num_ventas, delta=k_hoy.num_ventas - k_ant.num_ventas, border=True)
-    c3.metric("Ticket promedio", cop(k_hoy.ticket_promedio), border=True)
-    c4.metric("Efectivo en caja (ventas)", cop(r.efectivo), border=True)
+    c2.metric("Cuántas ventas", k_hoy.num_ventas, delta=k_hoy.num_ventas - k_ant.num_ventas, border=True)
+    c3.metric("En efectivo", cop(r.efectivo), border=True)
+    st.caption(f"Ticket promedio: **{cop(k_hoy.ticket_promedio)}** · Las flechas comparan con el mismo día de la "
+               "semana pasada · «En efectivo» no incluye la base de caja.")
 
     inv = inventario(ctx)
     pedido_df = pedido(ctx)

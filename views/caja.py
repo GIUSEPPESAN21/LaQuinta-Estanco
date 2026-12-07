@@ -7,10 +7,11 @@ from core import caja, schema
 from core.money import DineroInvalidoError, parse_pesos
 from core.timeutil import local_date, now_utc
 from views.contexto import Ctx, con_pesos, cop, ejecutar
+from views.ui import encabezado
 
 
 def render(ctx: Ctx) -> None:
-    st.title("Cuadre de caja", anchor=False)
+    encabezado("Cuadre de caja", "Base + ventas en efectivo frente a lo contado")
     hoy = local_date(now_utc())
     dia = st.date_input("Día", value=hoy, max_value=hoy, format="DD/MM/YYYY")
     r = caja.resumen_dia(ctx.store.tabla(schema.VENTAS), dia)

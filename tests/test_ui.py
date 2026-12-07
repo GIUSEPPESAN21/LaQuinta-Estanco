@@ -43,7 +43,7 @@ def test_login():
     at.button[0].click()
     at.run()
     assert not at.exception
-    assert any(t.value == "Hoy" for t in at.title)
+    assert not any(t.label == "Clave" for t in at.text_input)  # ya no está el formulario de acceso
 
 
 @pytest.mark.parametrize("modulo", ["inicio", "vender", "inventario", "ventas", "caja", "reportes", "ajustes"])

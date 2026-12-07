@@ -16,6 +16,7 @@ from core.money import DineroInvalidoError, parse_pesos
 from core.timeutil import local_date, now_utc
 from core.ventas import ItemCarrito, VentaError, cotizar, enlace_whatsapp, recibo_texto, registrar_venta
 from views.contexto import Ctx, cop, ejecutar, productos_activos, stock
+from views.ui import encabezado
 
 _CARRO = "carrito"
 
@@ -75,9 +76,10 @@ def _mas_vendidos(ctx: Ctx, activos):
     return ctx.store.memo(f"mas_vendidos_{local_date(now_utc())}", calc)
 
 
+
 def _tarjeta(p, disponible: int, clave: str) -> None:
     upp = int(p["unidades_paquete"])
-    with st.container(border=True):
+    with st.container(border=True, key=f"tarjeta_{clave}"):
         color = "red" if disponible <= 0 else ("orange" if disponible <= int(p["stock_minimo"]) else "gray")
         lineas = [f"**{p['nombre']}**", f":gray[{p['presentacion']}]", f"Und. **{cop(p['precio_venta'])}**"]
         if upp > 1:
@@ -87,9 +89,10 @@ def _tarjeta(p, disponible: int, clave: str) -> None:
         if upp > 1:
             b1, b2 = st.columns(2, gap="small")
             b1.button("+1", key=f"u_{clave}", on_click=_agregar, args=(p["sku"], "unidad"),
-                      disabled=disponible <= 0, width="stretch")
+                      disabled=disponible <= 0, width="stretch", help="Agregar 1 unidad")
             b2.button(f"×{upp}", key=f"p_{clave}", on_click=_agregar, args=(p["sku"], "paquete"),
-                      disabled=disponible < upp, width="stretch", type="primary")
+                      disabled=disponible < upp, width="stretch", type="primary",
+                      help=f"Agregar el paquete completo de {upp}")
         else:
             st.button("Agregar", key=f"u_{clave}", on_click=_agregar, args=(p["sku"], "unidad"),
                       disabled=disponible <= 0, width="stretch", type="primary")
@@ -142,9 +145,9 @@ def _pantalla(ctx: Ctx) -> None:
         else:
             st.caption("Más vendidos · toque para agregar")
             res = _mas_vendidos(ctx, activos)
-        cols = st.columns(3)
-        for k, (_, p) in enumerate(res.iterrows()):
-            with cols[k % 3]:
+        # Rejilla que se acomoda sola al ancho de la pantalla (ver .st-key-tarjeta_ en views/ui.py).
+        with st.container(horizontal=True, gap="small"):
+            for k, (_, p) in enumerate(res.iterrows()):
                 _tarjeta(p, disponibles.get(p["sku"], 0), f"{p['sku']}_{k}")
     with der:
         with st.container(border=True):
@@ -152,7 +155,7 @@ def _pantalla(ctx: Ctx) -> None:
 
 
 def render(ctx: Ctx) -> None:
-    st.title("Vender", anchor=False)
+    encabezado("Vender", "Escanee o toque un producto · unidad o paquete")
     _pantalla(ctx)
 
 
@@ -160,7 +163,7 @@ def _cuenta(ctx: Ctx, activos) -> None:
     carro = _carrito()
     st.subheader("Cuenta", anchor=False)
     if not carro:
-        st.info("Escanee un producto o toque **+1** / **×6** en las tarjetas.", icon=":material/shopping_cart:")
+        st.info("Escanee un producto o toque **+1** (unidad) o **×6 / ×30** (paquete) en las tarjetas.", icon=":material/shopping_cart:")
         return
     try:
         lineas = cotizar(activos, [ItemCarrito(**it) for it in carro])
