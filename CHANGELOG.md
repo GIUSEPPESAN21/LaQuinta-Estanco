@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.8.0 · 2026-12-13 · interfaz blanca y vista de celular
+- Interfaz toda blanca: sin negro ni dorado. Barra lateral blanca, títulos y textos en gris oscuro muy legible y
+  botones en azul (#1D4ED8); los secundarios con borde azul. La franja de cada pantalla es blanca con borde azul.
+- Celular más cómodo: letra base algo menor (15 px en pantallas pequeñas), menos márgenes, indicadores de dos en dos
+  y tarjetas de Vender de dos por fila con sus botones lado a lado. Las pantallas quedan entre 30 % y 50 % más cortas.
+- Vender en celular: arriba aparece el total de la cuenta con un enlace «Ir a cobrar» que baja hasta la cuenta.
+- Computador: se mantiene el mismo acomodo; solo cambian los colores.
+
 ## 0.7.0 · 2026-12-13 · entrada de mercancía por factura
 - Entrada de mercancía con varios productos: se arma la factura del proveedor línea por línea (unidades o
   paquetes, costo por unidad, búsqueda por nombre o código de barras) y se guarda toda junta, todo o nada.
