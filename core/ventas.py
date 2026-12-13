@@ -82,6 +82,19 @@ def cotizar(productos: pd.DataFrame, items: list[ItemCarrito]) -> list[Linea]:
     return lineas
 
 
+def faltantes(lineas: list[Linea], stock: dict[str, int]) -> dict[str, tuple[str, int, int]]:
+    """Productos de la cuenta que superan el stock del sistema: sku -> (nombre, pide, hay)."""
+    pide: dict[str, int] = {}
+    for linea in lineas:
+        pide[linea.sku] = pide.get(linea.sku, 0) + linea.unidades
+    out = {}
+    for sku, unidades in pide.items():
+        hay = max(stock.get(sku, 0), 0)
+        if unidades > hay:
+            out[sku] = (next(linea.nombre for linea in lineas if linea.sku == sku), unidades, hay)
+    return out
+
+
 def registrar_venta(
     store: Store,
     items: list[ItemCarrito],

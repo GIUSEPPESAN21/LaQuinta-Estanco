@@ -137,3 +137,48 @@ def test_quitar_usuario_cierra_su_sesion():
     at.run()
     assert "usuario" not in at.session_state
     assert [t.label for t in at.text_input] == ["Usuario", "Clave"]
+
+
+def test_codigo_desconocido_se_asigna_desde_vender():
+    at = AppTest.from_string(_PLANTILLA.format(modulo="vender").replace("en_la_nube=False)",
+                                                                       "en_la_nube=False, rol='admin')"),
+                             default_timeout=90)
+    at.run()
+    at.text_input(key="buscar_producto").input("7702049000016").run()
+    assert not at.exception, at.exception
+    caja = at.selectbox(key="asignar_7702049000016")
+    caja.select(caja.options[0]).run()
+    next(b for b in at.button if b.label == "Guardar código y agregar").click().run()
+    assert not at.exception, at.exception
+    s = at.session_state["store"]
+    p = s.tabla("productos")
+    sku = p[p["codigo_barras"] == "7702049000016"]["sku"].tolist()
+    assert len(sku) == 1
+    assert at.session_state["carrito"] == [{"sku": sku[0], "modo": "unidad", "cantidad": 1}]
+
+
+def test_inicio_avisa_precios_de_ejemplo():
+    at = AppTest.from_string(_PLANTILLA.format(modulo="inicio").replace(
+        "demo.cargar_demo(s)", "demo.cargar_demo(s); demo.empezar_en_limpio(s, True)"), default_timeout=90)
+    at.run()
+    assert not at.exception, at.exception
+    assert any("precios y costos del catálogo todavía son los de ejemplo" in w.value for w in at.warning)
+
+
+
+def test_vendedor_no_registra_codigos_y_stock_cero_no_cobra():
+    at = _vista("vender")  # perfil vendedor
+    at.text_input(key="buscar_producto").input("7702049000016").run()
+    assert not at.exception, at.exception
+    assert any("no está registrado" in w.value for w in at.warning)
+    assert not any(b.label == "Guardar código y agregar" for b in at.button)
+    # Un producto con más unidades en la cuenta que en el sistema no se puede cobrar.
+    s = at.session_state["store"]
+    from core.inventario import stock_por_sku
+
+    sku, hay = next((k, v) for k, v in stock_por_sku(s.tabla("movimientos")).items() if v > 0)
+    at.session_state["carrito"] = [{"sku": sku, "modo": "unidad", "cantidad": hay + 1}]
+    at.run()
+    assert not at.exception, at.exception
+    assert any("No hay stock suficiente" in e.value for e in at.error)
+    assert next(b for b in at.button if b.label.startswith("Cobrar")).disabled

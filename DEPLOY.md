@@ -41,10 +41,19 @@ repositorios privados la primera vez.
 
 ## 4. Antes de operar con datos reales
 
-1. Inventario → Carga masiva → descargar la plantilla con el catálogo base,
-   llenar precios, costos y stock reales, y subirla.
-2. Ajustes → *Empezar con datos reales* (borra ventas y movimientos del demo).
-3. Crear los usuarios del negocio (ver abajo) o, como mínimo, cambiar `APP_PASSWORD` por una clave del negocio.
+El orden importa: primero se limpia la demo y después se cargan los datos reales.
+
+1. Descargar el respaldo completo en Ajustes (por si acaso).
+2. Ajustes → Opciones de demostración → *Empezar con datos reales* con «Conservar el catálogo»
+   encendido. Borra ventas, movimientos y cierres de la demo, deja el stock en cero, quita los
+   códigos de barras de ejemplo y marca los precios como «de ejemplo» (aviso en **Hoy**).
+3. Inventario → Carga masiva → *Descargar mis productos actuales*. En Excel: corregir precio,
+   costo y mínimo, escribir en `stock_inicial` lo contado en el estante y agregar filas para lo
+   que falte. Subirla: los productos que ya existen se actualizan y los nuevos se crean. El aviso
+   de precios de ejemplo se quita solo.
+4. Códigos de barras reales: Inventario → Códigos de barras (elegir producto y pasarlo por el
+   lector), o desde **Vender**, que pregunta qué producto es cuando lee un código desconocido.
+5. Crear los usuarios del negocio (ver abajo) o, como mínimo, cambiar `APP_PASSWORD` por una clave del negocio.
 
 ## Usuarios y perfiles
 

@@ -6,6 +6,7 @@ from datetime import timedelta
 import streamlit as st
 
 from core import analisis, caja, demo, schema
+from core.inventario import CLAVE_PRECIOS_EJEMPLO
 from core.timeutil import hora_colombiana, local_date, now_utc
 from views.contexto import Ctx, con_pesos, cop, ejecutar, inventario, pedido
 from views.ui import encabezado
@@ -25,6 +26,8 @@ def render(ctx: Ctx) -> None:
             if ejecutar(lambda: demo.cargar_demo(ctx.store) or True, "Demostración cargada"):
                 st.rerun()
         return
+
+    _avisos_puesta_en_marcha(ctx, productos, hoy)
 
     ventas = ctx.store.tabla(schema.VENTAS)
     items = ctx.store.tabla(schema.VENTA_ITEMS)
@@ -93,3 +96,10 @@ def render(ctx: Ctx) -> None:
                 },
             )
             st.caption(f"Pedido completo ({len(pedido_df)} productos) en Inventario → Qué pedir.")
+
+
+def _avisos_puesta_en_marcha(ctx: Ctx, productos, hoy) -> None:
+    if ctx.cfg.get(CLAVE_PRECIOS_EJEMPLO) == "si":
+        st.warning("Los precios y costos del catálogo todavía son los de ejemplo. Vaya a Inventario → Carga "
+                   "masiva, descargue «mis productos actuales», corrija precios, costos y conteo, y súbala.",
+                   icon=":material/sell:")

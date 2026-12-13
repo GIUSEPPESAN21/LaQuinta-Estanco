@@ -10,8 +10,9 @@ from core import catalogo, schema
 from core.inventario import (
     ProductoNuevo,
     ajustar_stock,
+    asignar_codigo,
+    cargar_catalogo,
     crear_producto,
-    crear_productos_lote,
     editar_producto,
     etiqueta,
     registrar_entrada,
@@ -51,7 +52,7 @@ def _selector(ctx: Ctx, key: str, solo_activos: bool = True):
 def render(ctx: Ctx) -> None:
     encabezado("Inventario", "Qué hay, qué falta y qué pedir")
     t = st.tabs(["Existencias", "Qué pedir", "Entrada de mercancía", "Ajuste por conteo", "Nuevo producto",
-                 "Editar producto", "Carga masiva"])
+                 "Editar producto", "Códigos de barras", "Carga masiva"])
     with t[0]:
         _existencias(ctx)
     with t[1]:
@@ -65,6 +66,8 @@ def render(ctx: Ctx) -> None:
     with t[5]:
         _editar(ctx)
     with t[6]:
+        _codigos(ctx)
+    with t[7]:
         _carga(ctx)
 
 
@@ -253,15 +256,47 @@ def _editar(ctx: Ctx) -> None:
             st.rerun()
 
 
+def _codigos(ctx: Ctx) -> None:
+    p = ctx.store.tabla(schema.PRODUCTOS)
+    p = p[p["activo"] == 1]
+    sin = p[p["codigo_barras"].fillna("").astype(str).str.strip() == ""]
+    st.markdown(
+        f"**{len(sin)}** de {len(p)} productos todavía no tienen código de barras. Elija el producto, "
+        "ponga el cursor en la casilla del código y páselo por el lector. También puede hacerlo desde "
+        "**Vender**: si el lector lee un código desconocido, el programa le pregunta qué producto es."
+    )
+    # Primero los que no tienen código, para ir uno tras otro.
+    orden = pd.concat([sin, p[~p.index.isin(sin.index)]])
+    opciones = {
+        f"{etiqueta(r['nombre'], r['presentacion'])}" + ("" if str(r["codigo_barras"]).strip() == ""
+                                                         else f" · ya tiene {r['codigo_barras']}"): r["sku"]
+        for _, r in orden.iterrows()
+    }
+    with st.form("form_codigo", clear_on_submit=True, border=True):
+        elegido = st.selectbox("Producto", list(opciones), index=None, placeholder="Escriba para buscar…")
+        codigo = st.text_input("Código de barras", placeholder="Pase el producto por el lector")
+        if st.form_submit_button("Guardar código", type="primary"):
+            if not elegido:
+                st.error("Elija el producto.")
+            elif ejecutar(lambda: asignar_codigo(ctx.store, opciones[elegido], codigo, rol=ctx.rol) or True, "Código guardado"):
+                st.rerun()
+
+
 def _carga(ctx: Ctx) -> None:
     st.markdown(
-        "Para cargar el inventario real: descargue la plantilla con el **catálogo base de un estanco** "
-        f"({len(catalogo.leer_catalogo_base())} productos), borre lo que no venden, agregue lo que falte y "
-        "llene precio, costo y stock. Luego súbala aquí."
+        "Para poner el inventario real: descargue **sus productos actuales**, corrija precio y costo, "
+        "escriba en *stock_inicial* lo que contó en el estante (vacío = no tocar el stock) y súbala aquí. "
+        "Los productos que ya existen se actualizan; los nuevos se crean. Lo que no vendan, desactívelo "
+        "en Editar producto."
     )
-    st.download_button("Descargar plantilla con catálogo base",
+    productos = ctx.store.tabla(schema.PRODUCTOS)
+    c1, c2 = st.columns(2)
+    c1.download_button("Descargar mis productos actuales",
+                       lambda: _excel(catalogo.plantilla_desde_productos(productos), "productos"),
+                       "mis_productos.xlsx", icon=":material/download:", type="primary", width="stretch")
+    c2.download_button(f"Descargar catálogo base ({len(catalogo.leer_catalogo_base())} productos)",
                        lambda: _excel(catalogo.plantilla_carga(), "productos"),
-                       "plantilla_inventario_estanco.xlsx", icon=":material/download:")
+                       "plantilla_inventario_estanco.xlsx", icon=":material/download:", width="stretch")
     archivo = st.file_uploader("Subir plantilla llena (.xlsx)", type=["xlsx"])
     if not archivo:
         return
@@ -271,12 +306,13 @@ def _carga(ctx: Ctx) -> None:
         st.error("No pude leer el archivo. Verifique que sea la plantilla en formato .xlsx.")
         return
     filas, errores = catalogo.validar_carga(df)
-    st.markdown(f"**{len(filas)}** productos listos para cargar · **{len(errores)}** con errores.")
+    st.markdown(f"**{len(filas)}** productos listos · **{len(errores)}** con errores.")
     for e in errores[:20]:
         st.warning(e)
     if filas:
         st.dataframe(pd.DataFrame(filas).head(50), hide_index=True, width="stretch")
         if st.button(f"Cargar {len(filas)} productos", type="primary"):
-            skus = ejecutar(lambda: crear_productos_lote(ctx.store, [ProductoNuevo(**f) for f in filas], rol=ctx.rol))
-            if skus:
-                st.success(f"Se cargaron {len(skus)} productos.")
+            res = ejecutar(lambda: cargar_catalogo(ctx.store, filas, rol=ctx.rol))
+            if res:
+                st.success(f"Listo: {res.creados} nuevos, {res.actualizados} actualizados, "
+                           f"{res.stock_cambiado} con stock contado.")
