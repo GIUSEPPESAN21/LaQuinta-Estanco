@@ -12,8 +12,8 @@ from datetime import datetime, timedelta
 import pandas as pd
 
 from core import schema
-from core.catalogo import costo_estimado, ean13_interno, leer_catalogo_base
-from core.inventario import etiqueta
+from core.catalogo import costo_estimado, ean13_interno, es_codigo_demo, leer_catalogo_base
+from core.inventario import CLAVE_PRECIOS_EJEMPLO, etiqueta
 from core.storage import Store, tablas_vacias
 from core.timeutil import BOGOTA, UTC, local_date, now_utc, to_iso_utc
 
@@ -211,9 +211,21 @@ def cargar_demo(store: Store, ahora: datetime | None = None) -> None:
 def empezar_en_limpio(store: Store, conservar_productos: bool = True) -> None:
     """Borra ventas, movimientos y cierres del demo. Puede conservar el catálogo (con stock en cero)."""
     with store.transaction("Empieza con datos reales") as tx:
+        cfg0 = tx.tabla(schema.CONFIG)
+        era_demo = bool(((cfg0["clave"] == "demo.activo") & (cfg0["valor"] == "si")).any())
         for nombre in (schema.MOVIMIENTOS, schema.VENTAS, schema.VENTA_ITEMS, schema.CIERRES_CAJA):
             tx.reemplazar(nombre, pd.DataFrame(columns=schema.columnas(nombre)))
-        if not conservar_productos:
-            tx.reemplazar(schema.PRODUCTOS, pd.DataFrame(columns=schema.columnas(schema.PRODUCTOS)))
         cfg = tx.tabla(schema.CONFIG)
-        tx.reemplazar(schema.CONFIG, cfg[cfg["clave"] != "demo.activo"])
+        cfg = cfg[cfg["clave"] != "demo.activo"]
+        if conservar_productos:
+            # Los códigos de barras de la demo no existen en las botellas: se quitan para escanear los reales.
+            productos = tx.tabla(schema.PRODUCTOS)
+            productos["codigo_barras"] = ["" if es_codigo_demo(c) else c for c in productos["codigo_barras"]]
+            tx.reemplazar(schema.PRODUCTOS, productos)
+            if era_demo:
+                aviso = pd.DataFrame([{"clave": CLAVE_PRECIOS_EJEMPLO, "valor": "si"}])
+                cfg = pd.concat([cfg[cfg["clave"] != CLAVE_PRECIOS_EJEMPLO], aviso], ignore_index=True)
+        else:
+            tx.reemplazar(schema.PRODUCTOS, pd.DataFrame(columns=schema.columnas(schema.PRODUCTOS)))
+            cfg = cfg[cfg["clave"] != CLAVE_PRECIOS_EJEMPLO]
+        tx.reemplazar(schema.CONFIG, cfg)

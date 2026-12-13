@@ -64,7 +64,9 @@ def render(ctx: Ctx) -> None:
                 st.rerun()
         st.divider()
         st.markdown("**Empezar con datos reales** borra ventas, movimientos y cierres de caja. "
-                    "Puede conservar el catálogo (queda con stock en cero) o borrarlo también.")
+                    "Puede conservar el catálogo (queda con stock en cero, sin los códigos de barras de "
+                    "ejemplo y marcado para revisar precios) o borrarlo también. Después vaya a "
+                    "Inventario → Carga masiva → «Descargar mis productos actuales».")
         conservar = st.toggle("Conservar el catálogo de productos", value=True)
         ok_real = st.checkbox("Entiendo que esto borra las ventas y el stock", key="ok_real")
         if st.button("Empezar con datos reales", type="primary", disabled=not ok_real):

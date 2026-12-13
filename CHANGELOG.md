@@ -1,5 +1,17 @@
 # Cambios
 
+## 0.5.0 · 2026-12-13 · puesta en marcha con datos reales
+- Carga masiva que actualiza: descarga «mis productos actuales», se corrigen precios, costos y conteo en Excel
+  y al subirla los productos existentes se actualizan (por código o por nombre + presentación) y los nuevos se
+  crean, todo o nada. `stock_inicial` vacío no toca el stock; un número deja un ajuste por la diferencia.
+- *Empezar con datos reales* quita los códigos de barras de ejemplo y deja un aviso en Hoy mientras los precios
+  sigan siendo los de ejemplo.
+- Lector de código de barras: pestaña Inventario → Códigos de barras, y en Vender un código desconocido pregunta
+  qué producto es, lo guarda y lo agrega a la cuenta.
+- Vender bloquea el cobro cuando la cuenta lleva más unidades de las que hay en el sistema y dice cuál producto
+  falta. Solo el administrador registra códigos nuevos; el vendedor ve un aviso.
+- DEPLOY.md: orden correcto para pasar de la demo a los datos reales.
+
 ## 0.4.0 · 2026-12-13
 - Perfiles de acceso: **Administrador** (todo el panel: Hoy, Vender, Inventario, Ventas, Cuadre de caja,
   Reportes e IA, Ajustes) y **Vendedor** (solo Vender; entra directo a la caja).

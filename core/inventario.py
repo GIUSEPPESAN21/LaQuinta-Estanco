@@ -125,7 +125,7 @@ def _agregar_producto(tx: Transaccion, p: ProductoNuevo, ahora: datetime) -> str
         costo=p.costo,
         stock_minimo=p.stock_minimo,
         precio_paquete=p.precio_paquete,
-        stock_inicial=p.stock_inicial,
+        stock_inicial=int(p.stock_inicial or 0),
     )
     if p.precio_venta == 0:
         raise InventarioError("El precio de venta debe ser mayor que cero.")
@@ -214,6 +214,140 @@ def editar_producto(store: Store, sku: str, cambios: dict, *, rol: str) -> None:
         if int(fila["unidades_paquete"]) > 1 and int(fila["precio_paquete"]) <= 0:
             raise InventarioError("Si el producto se vende por paquete, ponga el precio del paquete.")
         tx.reemplazar(schema.PRODUCTOS, productos)
+
+
+def asignar_codigo(store: Store, sku: str, codigo: str, *, rol: str) -> None:
+    """Asigna el código de barras real (leído con el lector) a un producto."""
+    requerir(rol, GESTIONAR_INVENTARIO)
+    codigo = limpiar(codigo, 40)
+    if not codigo:
+        raise InventarioError("Escanee o escriba el código de barras.")
+    with store.transaction(f"Código de barras {sku}") as tx:
+        productos = tx.tabla(schema.PRODUCTOS)
+        _producto(productos, sku)
+        otros = productos[(productos["codigo_barras"] == codigo) & (productos["sku"] != sku)]
+        if not otros.empty:
+            o = otros.iloc[0]
+            raise InventarioError(f"El código {codigo} ya es de «{etiqueta(o['nombre'], o['presentacion'])}».")
+        productos.loc[productos["sku"] == sku, "codigo_barras"] = codigo
+        tx.reemplazar(schema.PRODUCTOS, productos)
+
+
+@dataclass
+class ResultadoCarga:
+    creados: int
+    actualizados: int
+    stock_cambiado: int
+
+
+_CAMPOS_CARGA = ("categoria", "unidades_paquete", "precio_venta", "precio_paquete", "costo", "stock_minimo")
+
+
+def cargar_catalogo(store: Store, filas: list[dict], ahora: datetime | None = None, *,
+                    rol: str) -> ResultadoCarga:
+    """Carga masiva que crea los productos nuevos y ACTUALIZA los que ya existen.
+
+    Un producto existe si coincide el código de barras o, si no, el nombre + presentación
+    (sin tildes ni mayúsculas). En los existentes se reemplazan categoría, precios, costo,
+    mínimo y paquete; el código solo si la fila trae uno. `stock_inicial` vacío (None) deja
+    el stock como está; un número lo deja en ese conteo con un movimiento de ajuste.
+    Todo va en UNA transacción: o entra todo o nada.
+    """
+    requerir(rol, GESTIONAR_INVENTARIO)
+    ahora = ahora or now_utc()
+    if not filas:
+        raise InventarioError("No hay productos para cargar.")
+    creados = actualizados = cambiados = 0
+    with store.transaction(f"Carga masiva de {len(filas)} productos") as tx:
+        vistos: set[str] = set()
+        for k, f in enumerate(filas, start=1):
+            nombre = limpiar(f.get("nombre", ""), 120)
+            presentacion = limpiar(f.get("presentacion", ""), 40)
+            clave = normalizar(f"{nombre} {presentacion}")
+            if clave in vistos:
+                raise InventarioError(f"Producto {k} ({nombre}): está repetido en el archivo.")
+            vistos.add(clave)
+            try:
+                sku = _buscar_existente(tx.tabla(schema.PRODUCTOS), limpiar(f.get("codigo_barras", ""), 40), clave)
+                stock_txt = f.get("stock_inicial")
+                if sku is None:
+                    datos = {c: f[c] for c in ("categoria", "precio_venta", "costo", "stock_minimo", "unidades_paquete",
+                                               "precio_paquete")}
+                    _agregar_producto(
+                        tx,
+                        ProductoNuevo(nombre=nombre, presentacion=presentacion,
+                                      codigo_barras=f.get("codigo_barras", ""),
+                                      stock_inicial=int(stock_txt or 0), **datos),
+                        ahora,
+                    )
+                    creados += 1
+                    continue
+                _actualizar_desde_carga(tx, sku, f)
+                actualizados += 1
+                if stock_txt is not None and _fijar_stock(tx, sku, int(stock_txt), ahora):
+                    cambiados += 1
+            except InventarioError as exc:
+                raise InventarioError(f"Producto {k} ({nombre}): {exc}") from exc
+        cfg = tx.tabla(schema.CONFIG)
+        tx.reemplazar(schema.CONFIG, cfg[cfg["clave"] != CLAVE_PRECIOS_EJEMPLO])
+    return ResultadoCarga(creados, actualizados, cambiados)
+
+
+CLAVE_PRECIOS_EJEMPLO = "catalogo.precios_de_ejemplo"
+
+
+def _buscar_existente(productos: pd.DataFrame, codigo: str, clave: str) -> str | None:
+    claves = (productos["nombre"] + " " + productos["presentacion"]).map(normalizar)
+    por_nombre = productos[claves == clave]
+    sku_nombre = str(por_nombre.iloc[0]["sku"]) if not por_nombre.empty else None
+    if codigo:
+        por_codigo = productos[productos["codigo_barras"] == codigo]
+        if not por_codigo.empty:
+            otro = por_codigo.iloc[0]
+            if sku_nombre is not None and sku_nombre != otro["sku"]:
+                # Nombre de un producto y código de otro: no se adivina cuál corregir.
+                raise InventarioError(f"El código {codigo} ya es de «{etiqueta(otro['nombre'], otro['presentacion'])}».")
+            return str(otro["sku"])
+    return sku_nombre
+
+
+def _actualizar_desde_carga(tx: Transaccion, sku: str, f: dict) -> None:
+    productos = tx.tabla(schema.PRODUCTOS)
+    i = productos.index[productos["sku"] == sku][0]
+    _validar_enteros(**{c: f[c] for c in _CAMPOS_CARGA if c != "categoria"})
+    if f["precio_venta"] <= 0:
+        raise InventarioError("El precio de venta debe ser mayor que cero.")
+    if f["unidades_paquete"] < 1:
+        raise InventarioError("Las unidades por paquete deben ser 1 o más.")
+    if f["unidades_paquete"] > 1 and f["precio_paquete"] <= 0:
+        raise InventarioError("Si el producto se vende por paquete, ponga el precio del paquete.")
+    codigo = limpiar(f.get("codigo_barras", ""), 40)
+    if codigo:
+        otros = productos[(productos["codigo_barras"] == codigo) & (productos["sku"] != sku)]
+        if not otros.empty:
+            raise InventarioError(f"El código {codigo} ya es de «{otros.iloc[0]['nombre']}».")
+        productos.at[i, "codigo_barras"] = codigo
+    productos.at[i, "categoria"] = limpiar(f["categoria"], 40) or "Otros"
+    for c in _CAMPOS_CARGA[1:]:
+        productos.at[i, c] = int(f[c])
+    if int(f["unidades_paquete"]) == 1:
+        productos.at[i, "precio_paquete"] = 0
+    productos.at[i, "activo"] = 1
+    tx.reemplazar(schema.PRODUCTOS, productos)
+
+
+def _fijar_stock(tx: Transaccion, sku: str, contado: int, ahora: datetime) -> bool:
+    _validar_enteros(stock_inicial=contado)
+    movs = tx.tabla(schema.MOVIMIENTOS)
+    stock = stock_por_sku(movs).get(sku, 0)
+    diferencia = contado - stock
+    if diferencia == 0:
+        return False
+    costo = int(tx.tabla(schema.PRODUCTOS).loc[lambda d: d["sku"] == sku, "costo"].iloc[0])
+    tiene_historia = bool((movs["sku"] == sku).any())
+    tipo, nota = ("ajuste", "Conteo de la carga masiva") if tiene_historia else ("inicial", "Stock inicial")
+    tx.agregar(schema.MOVIMIENTOS, [_mov(tx, sku, tipo, diferencia, costo, "", nota, ahora)])
+    return True
 
 
 # ------------------------------------------------------------ movimientos

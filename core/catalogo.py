@@ -47,6 +47,43 @@ def costo_estimado(precio: int, margen_pct: int = 28) -> int:
     return round_half_up_pesos(bruto / 100) * 100
 
 
+def es_codigo_demo(codigo: str) -> bool:
+    """True si es un código inventado por la demostración (no existe en ninguna botella)."""
+    c = str(codigo or "")
+    return len(c) == 13 and c.isdigit() and c.startswith("200000") and ean13_interno(int(c[2:12])) == c
+
+
+def _codigo(valor: object) -> str:
+    """Código de barras tal como lo deja Excel: sin «.0» y sin notación científica."""
+    txt = str(valor).strip().removesuffix(".0")
+    if "E+" in txt.upper():
+        raise ValueError(f"el código {txt} quedó en notación científica; ponga la columna como texto en Excel")
+    return txt
+
+
+def plantilla_desde_productos(productos: pd.DataFrame) -> pd.DataFrame:
+    """Plantilla con los productos que ya tiene el programa, para corregir precios, costos y stock.
+
+    El stock va vacío (vacío = no se toca) y los códigos de la demostración se quitan.
+    """
+    p = productos[productos["activo"] == 1]
+    return pd.DataFrame(
+        {
+            "categoria": p["categoria"],
+            "nombre": p["nombre"],
+            "presentacion": p["presentacion"],
+            "unidades_paquete": p["unidades_paquete"].astype(int),
+            "precio_venta": p["precio_venta"].astype(int),
+            "precio_paquete": p["precio_paquete"].astype(int),
+            "costo": p["costo"].astype(int),
+            "stock_minimo": p["stock_minimo"].astype(int),
+            "stock_inicial": "",
+            "codigo_barras": ["" if es_codigo_demo(c) else c for c in p["codigo_barras"]],
+        },
+        columns=COLUMNAS_CARGA,
+    ).reset_index(drop=True)
+
+
 def plantilla_carga(catalogo: pd.DataFrame | None = None) -> pd.DataFrame:
     """Plantilla de Excel para que el negocio llene sus precios, costos y stock reales."""
     cat = leer_catalogo_base() if catalogo is None else catalogo
@@ -87,8 +124,9 @@ def validar_carga(df: pd.DataFrame) -> tuple[list[dict], list[str]]:
                 "precio_paquete": parse_pesos(r["precio_paquete"] or 0),
                 "costo": parse_pesos(r["costo"] or 0),
                 "stock_minimo": parse_pesos(r["stock_minimo"] or 0),
-                "stock_inicial": parse_pesos(r["stock_inicial"] or 0),
-                "codigo_barras": str(r["codigo_barras"]).strip().removesuffix(".0"),
+                # Vacío = no tocar el stock (si el producto ya existe); un número = conteo real.
+                "stock_inicial": None if str(r["stock_inicial"]).strip() == "" else parse_pesos(r["stock_inicial"]),
+                "codigo_barras": _codigo(r["codigo_barras"]),
             }
         except ValueError as exc:
             errores.append(f"Fila {k} ({nombre}): {exc}")

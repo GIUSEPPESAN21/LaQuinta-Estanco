@@ -8,10 +8,14 @@ quitar un usuario, escriba a SAVA.
 
 ## Vender
 1. Escanee el código de barras (se agrega 1 unidad sola) o escriba parte del nombre: «aguila lata», «antioqueño media».
+   Si el lector lee un código que el programa no conoce, al administrador le pregunta qué producto es y lo guarda;
+   el vendedor ve un aviso para que el administrador lo registre.
 2. Use **+1** para una unidad o **×6 / ×30** para vender el paquete completo (six-pack, canasta).
 3. Ajuste cantidades en la cuenta, ponga el descuento si aplica y elija el medio de pago.
 4. En efectivo, escriba o toque lo que le entregaron: el programa calcula el cambio.
 5. Marque que verificó la mayoría de edad y pulse **Cobrar**.
+   Si la cuenta lleva más unidades de las que hay en el sistema, no deja cobrar: registre la entrada de
+   mercancía o corrija el conteo en Inventario.
 6. Puede enviar el recibo por WhatsApp. El recibo es interno; la factura electrónica se hace con su facturador.
 
 ## Inventario
@@ -19,7 +23,10 @@ quitar un usuario, escriba a SAVA.
 - **Qué pedir**: cantidad sugerida según lo que se vende y el mínimo de cada producto.
 - **Entrada de mercancía**: registre lo que llega (por unidad o por paquete) con el costo de la factura.
 - **Ajuste por conteo**: cuando el conteo no coincide (botella rota, merma), con el motivo.
-- **Nuevo / Editar producto** y **Carga masiva** desde la plantilla de Excel.
+- **Nuevo / Editar producto**.
+- **Códigos de barras**: elija el producto y páselo por el lector para guardar su código real.
+- **Carga masiva**: descargue *mis productos actuales*, corrija precios, costos y conteo en Excel y súbala.
+  Lo que ya existe se actualiza y lo nuevo se crea. Deje `stock_inicial` vacío para no tocar el stock.
 
 ## Cuadre de caja
 Al cerrar, escriba la base con la que abrió y el efectivo contado. El programa dice si cuadra, sobra o falta.

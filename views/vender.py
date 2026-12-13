@@ -11,10 +11,20 @@ from datetime import timedelta
 import streamlit as st
 
 from core import analisis, schema
-from core.inventario import buscar
+from core.inventario import asignar_codigo, buscar, etiqueta
 from core.money import DineroInvalidoError, parse_pesos
+from core.permisos import GESTIONAR_INVENTARIO, puede
+from core.storage import BaseNoDisponibleError, ConflictoError
 from core.timeutil import local_date, now_utc
-from core.ventas import ItemCarrito, VentaError, cotizar, enlace_whatsapp, recibo_texto, registrar_venta
+from core.ventas import (
+    ItemCarrito,
+    VentaError,
+    cotizar,
+    enlace_whatsapp,
+    faltantes,
+    recibo_texto,
+    registrar_venta,
+)
 from views.contexto import Ctx, cop, ejecutar, productos_activos, stock
 from views.ui import encabezado
 
@@ -59,6 +69,46 @@ def _on_buscar(productos) -> None:
         _agregar(exacto.iloc[0]["sku"], "unidad")
         st.session_state["buscar_producto"] = ""
         st.session_state["aviso_escaner"] = f"Agregado: {exacto.iloc[0]['nombre']}"
+
+
+def _parece_codigo(q: str) -> bool:
+    return q.isdigit() and len(q) >= 8
+
+
+def _guardar_codigo(store, sku: str, codigo: str, rol: str) -> None:
+    """Callback: corre antes de dibujar la casilla, así se puede limpiar la búsqueda."""
+    try:
+        asignar_codigo(store, sku, codigo, rol=rol)
+    except ConflictoError:
+        st.session_state["error_codigo"] = "Otra persona guardó un cambio al mismo tiempo. Repita la operación."
+        return
+    except BaseNoDisponibleError as exc:
+        st.session_state["error_codigo"] = f"No se pudo guardar en la nube. Revise la conexión. Detalle: {exc}"
+        return
+    except ValueError as exc:  # InventarioError: código repetido o vacío
+        st.session_state["error_codigo"] = str(exc)
+        return
+    _agregar(sku, "unidad")
+    st.session_state["buscar_producto"] = ""
+    st.session_state["aviso_escaner"] = f"Código {codigo} guardado y producto agregado"
+
+
+def _codigo_nuevo(ctx: Ctx, codigo: str, activos) -> None:
+    """Código leído que no está registrado: asignarlo a un producto y agregarlo a la cuenta."""
+    if not puede(ctx.rol, GESTIONAR_INVENTARIO):
+        st.warning(f"El código {codigo} no está registrado. Busque el producto por el nombre y pídale al "
+                   "administrador que registre el código.")
+        return
+    with st.container(border=True):
+        st.markdown(f"El código **{codigo}** todavía no está registrado. ¿Qué producto es?")
+        opciones = {f"{etiqueta(r['nombre'], r['presentacion'])}": r["sku"] for _, r in activos.iterrows()}
+        elegido = st.selectbox("Producto", list(opciones), index=None, placeholder="Escriba para buscar…",
+                               key=f"asignar_{codigo}")
+        st.button("Guardar código y agregar", type="primary", disabled=elegido is None, key=f"btn_asig_{codigo}",
+                  on_click=_guardar_codigo, args=(ctx.store, opciones.get(elegido, ""), codigo, ctx.rol))
+        error = st.session_state.pop("error_codigo", None)
+        if error:
+            st.error(error)
 
 
 def _mas_vendidos(ctx: Ctx, activos):
@@ -140,7 +190,9 @@ def _pantalla(ctx: Ctx) -> None:
         q = st.session_state.get("buscar_producto", "")
         if q:
             res = buscar(activos, q, limite=12)
-            if res.empty:
+            if res.empty and _parece_codigo(q.strip()):
+                _codigo_nuevo(ctx, q.strip(), activos)
+            elif res.empty:
                 st.warning("No encontré ese producto. Revise el nombre o créelo en Inventario.")
         else:
             st.caption("Más vendidos · toque para agregar")
@@ -183,6 +235,11 @@ def _cuenta(ctx: Ctx, activos) -> None:
         b2.button("", icon=":material/add:", key=f"mas_{k}", on_click=_cambiar, args=(k, 1), help="Una más")
         b3.button("", icon=":material/delete:", key=f"del_{k}", on_click=_quitar, args=(k,), help="Quitar")
 
+    faltan = faltantes(lineas, stock(ctx))
+    for nombre, pide, hay in faltan.values():
+        st.error(f"No hay stock suficiente de «{nombre}»: la cuenta lleva {pide} y el sistema tiene {hay}. "
+                 "Baje la cantidad o registre la entrada de mercancía.")
+
     subtotal = sum(linea.total_linea for linea in lineas)
     st.divider()
     with st.expander("Descuento"):
@@ -221,7 +278,7 @@ def _cuenta(ctx: Ctx, activos) -> None:
     exigir = ctx.cfg.get("venta.verificar_edad", "si") == "si"
     edad = st.checkbox("Verifiqué que el cliente es **mayor de edad**", key="edad_ok") if exigir else True
     if st.button("Cobrar " + cop(total), type="primary", width="stretch", icon=":material/payments:",
-                 disabled=medio is None):
+                 disabled=medio is None or bool(faltan)):
         venta = ejecutar(
             lambda: registrar_venta(ctx.store, [ItemCarrito(**it) for it in carro], medio, descuento=descuento,
                                     recibido=recibido, edad_verificada=edad, exigir_edad=exigir, rol=ctx.rol)
