@@ -42,7 +42,12 @@ def _entrar(page: Page, url: str) -> dict[str, float]:
     clave = page.get_by_label("Clave")
     clave.wait_for(timeout=90_000)
     t_login = time.perf_counter() - t0
-    clave.fill("demo")
+    usuario = page.get_by_label("Usuario")
+    if usuario.count():  # acceso por perfiles (desde 0.4.0): usuario de demostración
+        usuario.fill("admin")
+        clave.fill("demo1234")
+    else:  # acceso de una sola clave (versiones anteriores)
+        clave.fill("demo")
     t1 = time.perf_counter()
     page.get_by_role("button", name="Entrar").click()
     page.locator("[data-testid='stMain'] .lq-cabecera").first.wait_for(timeout=90_000)
