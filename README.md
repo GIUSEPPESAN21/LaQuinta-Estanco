@@ -50,7 +50,7 @@ negativo; el texto libre se limpia antes de ir a Excel.
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-streamlit run app.py          # sin secrets: modo demo en memoria, clave "demo"
+streamlit run app.py          # sin secrets: modo demo, usuario "admin" o "vendedor", clave "demo1234"
 ruff check . && pytest -q --cov=core
 ```
 

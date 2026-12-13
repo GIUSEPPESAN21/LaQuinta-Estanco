@@ -93,11 +93,11 @@ def test_crear_producto_y_stock_inicial(store_con_productos):
 
 def test_no_permite_duplicados(store_con_productos):
     with pytest.raises(InventarioError, match="código de barras"):
-        crear_producto(store_con_productos, ProductoNuevo("Otra", "Cerveza", "x", 1000, 500, codigo_barras="2000000000017"))
+        crear_producto(store_con_productos, ProductoNuevo("Otra", "Cerveza", "x", 1000, 500, codigo_barras="2000000000017"), rol="admin")
     with pytest.raises(InventarioError, match="Ya existe"):
-        crear_producto(store_con_productos, ProductoNuevo("águila", "Cerveza", "Lata 330 ml", 1000, 500))
+        crear_producto(store_con_productos, ProductoNuevo("águila", "Cerveza", "Lata 330 ml", 1000, 500), rol="admin")
     # misma marca, otra presentación: sí se permite
-    crear_producto(store_con_productos, ProductoNuevo("Águila", "Cerveza", "Botella 330 ml", 3000, 2000))
+    crear_producto(store_con_productos, ProductoNuevo("Águila", "Cerveza", "Botella 330 ml", 3000, 2000), rol="admin")
 
 
 @pytest.mark.parametrize(
@@ -115,44 +115,44 @@ def test_validaciones_producto(store, kwargs, msg):
     base = dict(nombre="Ron", categoria="Ron", presentacion="750", precio_venta=60000, costo=40000)
     base.update(kwargs)
     with pytest.raises(InventarioError, match=msg):
-        crear_producto(store, ProductoNuevo(**base))
+        crear_producto(store, ProductoNuevo(**base), rol="admin")
 
 
 def test_editar_producto(store_con_productos):
-    editar_producto(store_con_productos, "LQ-0002", {"precio_venta": 54000, "nombre": "Blanco del Valle"})
+    editar_producto(store_con_productos, "LQ-0002", {"precio_venta": 54000, "nombre": "Blanco del Valle"}, rol="admin")
     p = store_con_productos.tabla(schema.PRODUCTOS).set_index("sku")
     assert p.loc["LQ-0002", "precio_venta"] == 54000
     with pytest.raises(InventarioError):
-        editar_producto(store_con_productos, "LQ-0002", {"stock": 3})
+        editar_producto(store_con_productos, "LQ-0002", {"stock": 3}, rol="admin")
     with pytest.raises(InventarioError, match="ya es de"):
-        editar_producto(store_con_productos, "LQ-0002", {"codigo_barras": "2000000000017"})
+        editar_producto(store_con_productos, "LQ-0002", {"codigo_barras": "2000000000017"}, rol="admin")
     with pytest.raises(InventarioError, match="No existe"):
-        editar_producto(store_con_productos, "LQ-9999", {"precio_venta": 1})
+        editar_producto(store_con_productos, "LQ-9999", {"precio_venta": 1}, rol="admin")
     with pytest.raises(InventarioError, match="vacío"):
-        editar_producto(store_con_productos, "LQ-0002", {"nombre": ""})
+        editar_producto(store_con_productos, "LQ-0002", {"nombre": ""}, rol="admin")
     with pytest.raises(InventarioError, match="mayor que cero"):
-        editar_producto(store_con_productos, "LQ-0002", {"precio_venta": 0})
+        editar_producto(store_con_productos, "LQ-0002", {"precio_venta": 0}, rol="admin")
 
 
 def test_entrada_actualiza_costo_promedio(store_con_productos):
     # 5 a $38.500 + 5 a $41.500 = promedio $40.000
-    registrar_entrada(store_con_productos, "LQ-0002", 5, 41500, "Proveedor", ahora=AHORA)
+    registrar_entrada(store_con_productos, "LQ-0002", 5, 41500, "Proveedor", ahora=AHORA, rol="admin")
     p = store_con_productos.tabla(schema.PRODUCTOS).set_index("sku")
     assert p.loc["LQ-0002", "costo"] == 40000
     assert _stock(store_con_productos)["LQ-0002"] == 10
     with pytest.raises(InventarioError):
-        registrar_entrada(store_con_productos, "LQ-0002", 0, 1000)
+        registrar_entrada(store_con_productos, "LQ-0002", 0, 1000, rol="admin")
 
 
 def test_ajuste_de_stock(store_con_productos):
-    dif = ajustar_stock(store_con_productos, "LQ-0002", 4, "Botella rota", ahora=AHORA)
+    dif = ajustar_stock(store_con_productos, "LQ-0002", 4, "Botella rota", ahora=AHORA, rol="admin")
     assert dif == -1 and _stock(store_con_productos)["LQ-0002"] == 4
     with pytest.raises(InventarioError, match="motivo"):
-        ajustar_stock(store_con_productos, "LQ-0002", 3, " ")
+        ajustar_stock(store_con_productos, "LQ-0002", 3, " ", rol="admin")
     with pytest.raises(InventarioError, match="igual"):
-        ajustar_stock(store_con_productos, "LQ-0002", 4, "conteo")
+        ajustar_stock(store_con_productos, "LQ-0002", 4, "conteo", rol="admin")
     with pytest.raises(InventarioError, match="negativo"):
-        ajustar_stock(store_con_productos, "LQ-0002", -1, "conteo")
+        ajustar_stock(store_con_productos, "LQ-0002", -1, "conteo", rol="admin")
 
 
 def test_buscar(store_con_productos):
@@ -171,7 +171,7 @@ def test_venta_por_unidad_y_paquete(store_con_productos):
         "Efectivo",
         recibido=150000,
         edad_verificada=True,
-        ahora=AHORA,
+        ahora=AHORA, rol="admin"
     )
     # 2 × $20.000 + 3 × $3.500 + $52.000 = $102.500
     assert v["total"] == 102500 and v["cambio"] == 47500
@@ -182,13 +182,13 @@ def test_venta_por_unidad_y_paquete(store_con_productos):
 
 def test_venta_no_sobrevende(store_con_productos):
     with pytest.raises(VentaError, match="stock suficiente"):
-        registrar_venta(store_con_productos, [ItemCarrito("LQ-0002", "unidad", 6)], "Nequi", edad_verificada=True)
+        registrar_venta(store_con_productos, [ItemCarrito("LQ-0002", "unidad", 6)], "Nequi", edad_verificada=True, rol="admin")
     with pytest.raises(VentaError, match="stock suficiente"):
         registrar_venta(
             store_con_productos,
             [ItemCarrito("LQ-0001", "paquete", 5), ItemCarrito("LQ-0001", "unidad", 1)],
             "Nequi",
-            edad_verificada=True,
+            edad_verificada=True, rol="admin"
         )
     assert store_con_productos.tabla(schema.VENTAS).empty
 
@@ -213,32 +213,32 @@ def test_validaciones_venta(store_con_productos, kwargs, msg):
     items = base.pop("items")
     medio = base.pop("medio_pago")
     with pytest.raises(VentaError, match=msg):
-        registrar_venta(store_con_productos, items, medio, **base)
+        registrar_venta(store_con_productos, items, medio, **base, rol="admin")
 
 
 def test_medio_digital_no_da_cambio(store_con_productos):
     v = registrar_venta(store_con_productos, [ItemCarrito("LQ-0002", "unidad", 1)], "Nequi",
-                        recibido=999999, edad_verificada=True, descuento=2000)
+                        recibido=999999, edad_verificada=True, descuento=2000, rol="admin")
     assert (v["total"], v["recibido"], v["cambio"]) == (50000, 50000, 0)
 
 
 def test_anular_devuelve_stock(store_con_productos):
-    v = registrar_venta(store_con_productos, [ItemCarrito("LQ-0001", "paquete", 1)], "Nequi", edad_verificada=True)
-    anular_venta(store_con_productos, v["id"], "Cliente se arrepintió", ahora=AHORA)
+    v = registrar_venta(store_con_productos, [ItemCarrito("LQ-0001", "paquete", 1)], "Nequi", edad_verificada=True, rol="admin")
+    anular_venta(store_con_productos, v["id"], "Cliente se arrepintió", ahora=AHORA, rol="admin")
     assert _stock(store_con_productos)["LQ-0001"] == 30
     ventas = store_con_productos.tabla(schema.VENTAS)
     assert ventas.iloc[0]["estado"] == "anulada"
     with pytest.raises(VentaError, match="ya estaba"):
-        anular_venta(store_con_productos, v["id"], "otra vez")
+        anular_venta(store_con_productos, v["id"], "otra vez", rol="admin")
     with pytest.raises(VentaError, match="motivo"):
-        anular_venta(store_con_productos, v["id"], "")
+        anular_venta(store_con_productos, v["id"], "", rol="admin")
     with pytest.raises(VentaError, match="No existe"):
-        anular_venta(store_con_productos, 77, "x")
+        anular_venta(store_con_productos, 77, "x", rol="admin")
 
 
 def test_recibo_y_whatsapp(store_con_productos):
     v = registrar_venta(store_con_productos, [ItemCarrito("LQ-0001", "paquete", 1)], "Efectivo",
-                        recibido=50000, edad_verificada=True, descuento=1000, ahora=AHORA)
+                        recibido=50000, edad_verificada=True, descuento=1000, ahora=AHORA, rol="admin")
     items = store_con_productos.tabla(schema.VENTA_ITEMS)
     txt = recibo_texto(v, items, config.leer(store_con_productos))
     assert "TOTAL: $ 19.000" in txt and "Cambio: $ 31.000" in txt and "no es factura electrónica" in txt
@@ -249,24 +249,24 @@ def test_recibo_y_whatsapp(store_con_productos):
 # --------------------------------------------------------------------- caja
 def test_cierre_de_caja(store_con_productos):
     registrar_venta(store_con_productos, [ItemCarrito("LQ-0002", "unidad", 1)], "Efectivo",
-                    edad_verificada=True, ahora=AHORA)
+                    edad_verificada=True, ahora=AHORA, rol="admin")
     registrar_venta(store_con_productos, [ItemCarrito("LQ-0001", "unidad", 2)], "Nequi",
-                    edad_verificada=True, ahora=AHORA)
+                    edad_verificada=True, ahora=AHORA, rol="admin")
     r = caja.resumen_dia(store_con_productos.tabla(schema.VENTAS), date(2026, 12, 5))
     assert (r.num_ventas, r.total, r.efectivo, r.otros_medios) == (2, 59000, 52000, 7000)
-    fila = caja.cerrar_caja(store_con_productos, date(2026, 12, 5), 100000, 151000, ahora=AHORA)
+    fila = caja.cerrar_caja(store_con_productos, date(2026, 12, 5), 100000, 151000, ahora=AHORA, rol="admin")
     # esperado = $100.000 + $52.000 = $152.000; contado $151.000 → faltan $1.000
     assert fila["efectivo_esperado"] == 152000 and fila["diferencia"] == -1000
     with pytest.raises(caja.CajaError, match="ya se cerró"):
-        caja.cerrar_caja(store_con_productos, date(2026, 12, 5), 0, 0)
+        caja.cerrar_caja(store_con_productos, date(2026, 12, 5), 0, 0, rol="admin")
     with pytest.raises(caja.CajaError):
-        caja.cerrar_caja(store_con_productos, date(2026, 12, 6), -5, 0)
+        caja.cerrar_caja(store_con_productos, date(2026, 12, 6), -5, 0, rol="admin")
 
 
 # ----------------------------------------------------------------- análisis
 def test_kpis_y_resumen(store_con_productos):
     registrar_venta(store_con_productos, [ItemCarrito("LQ-0002", "unidad", 2)], "Efectivo",
-                    edad_verificada=True, ahora=AHORA)
+                    edad_verificada=True, ahora=AHORA, rol="admin")
     v, i = analisis.filtrar(store_con_productos.tabla(schema.VENTAS), store_con_productos.tabla(schema.VENTA_ITEMS),
                             date(2026, 12, 1), date(2026, 12, 7))
     k = analisis.kpis(v, i)
@@ -291,7 +291,7 @@ def test_kpis_y_resumen(store_con_productos):
 
 def test_pedido_sugerido(store_con_productos):
     registrar_venta(store_con_productos, [ItemCarrito("LQ-0002", "unidad", 3)], "Nequi",
-                    edad_verificada=True, ahora=AHORA)
+                    edad_verificada=True, ahora=AHORA, rol="admin")
     pedido = pedido_sugerido(store_con_productos.tabla(schema.PRODUCTOS),
                              store_con_productos.tabla(schema.MOVIMIENTOS), ahora=AHORA)
     fila = pedido.set_index("sku").loc["LQ-0002"]
@@ -301,7 +301,7 @@ def test_pedido_sugerido(store_con_productos):
 
 
 def test_tabla_inventario_estados(store_con_productos):
-    ajustar_stock(store_con_productos, "LQ-0002", 0, "conteo")
+    ajustar_stock(store_con_productos, "LQ-0002", 0, "conteo", rol="admin")
     inv = tabla_inventario(store_con_productos.tabla(schema.PRODUCTOS), store_con_productos.tabla(schema.MOVIMIENTOS))
     estados = dict(zip(inv["sku"], inv["estado"], strict=True))
     assert estados == {"LQ-0001": "OK", "LQ-0002": "Agotado"}
@@ -311,11 +311,11 @@ def test_tabla_inventario_estados(store_con_productos):
 # ------------------------------------------------------------- config/auth
 def test_config(store):
     assert config.leer(store)["negocio.nombre"] == "Estanco La Quinta"
-    config.guardar(store, {"negocio.whatsapp": "573000000000", "negocio.nombre": "=La Quinta"})
+    config.guardar(store, {"negocio.whatsapp": "573000000000", "negocio.nombre": "=La Quinta"}, rol="admin")
     cfg = config.leer(store)
     assert cfg["negocio.whatsapp"] == "573000000000" and cfg["negocio.nombre"] == "'=La Quinta"
     with pytest.raises(ValueError):
-        config.guardar(store, {"otra.cosa": "x"})
+        config.guardar(store, {"otra.cosa": "x"}, rol="admin")
 
 
 def test_auth():
@@ -386,11 +386,11 @@ def test_carga_masiva_todo_o_nada(store):
         )
     )
     nuevos = [ProductoNuevo(**f) for f in filas]
-    assert crear_productos_lote(store, nuevos) == ["LQ-0001", "LQ-0002"]
+    assert crear_productos_lote(store, nuevos, rol="admin") == ["LQ-0001", "LQ-0002"]
     assert store.tabla(schema.PRODUCTOS).iloc[1]["codigo_barras"] == "7700000000000"
     assert _stock(store) == {"LQ-0001": 12, "LQ-0002": 48}
     with pytest.raises(InventarioError, match="Producto 2"):
-        crear_productos_lote(store, [ProductoNuevo("Nuevo", "Ron", "x", 1000, 1), nuevos[0]])
+        crear_productos_lote(store, [ProductoNuevo("Nuevo", "Ron", "x", 1000, 1), nuevos[0]], rol="admin")
     assert len(store.tabla(schema.PRODUCTOS)) == 2
     with pytest.raises(InventarioError):
-        crear_productos_lote(store, [])
+        crear_productos_lote(store, [], rol="admin")

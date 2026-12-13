@@ -224,7 +224,7 @@ def _cuenta(ctx: Ctx, activos) -> None:
                  disabled=medio is None):
         venta = ejecutar(
             lambda: registrar_venta(ctx.store, [ItemCarrito(**it) for it in carro], medio, descuento=descuento,
-                                    recibido=recibido, edad_verificada=edad, exigir_edad=exigir)
+                                    recibido=recibido, edad_verificada=edad, exigir_edad=exigir, rol=ctx.rol)
         )
         if venta:
             st.session_state["ultima_venta"] = venta

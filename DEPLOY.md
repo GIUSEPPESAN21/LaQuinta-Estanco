@@ -44,7 +44,23 @@ repositorios privados la primera vez.
 1. Inventario → Carga masiva → descargar la plantilla con el catálogo base,
    llenar precios, costos y stock reales, y subirla.
 2. Ajustes → *Empezar con datos reales* (borra ventas y movimientos del demo).
-3. Cambiar `APP_PASSWORD` por una clave del negocio.
+3. Crear los usuarios del negocio (ver abajo) o, como mínimo, cambiar `APP_PASSWORD` por una clave del negocio.
+
+## Usuarios y perfiles
+
+| Perfil | Ve | Puede |
+|---|---|---|
+| `admin` | Todo el panel | Vender, inventario, anular ventas, cuadre de caja, reportes, ajustes |
+| `vendedor` | Solo **Vender** | Cobrar ventas |
+
+1. En la carpeta del programa: `python tools/crear_usuario.py`. Pide usuario, nombre, perfil y clave
+   (mínimo 8 caracteres; no se ve al escribir) e imprime un bloque `[USUARIOS.<usuario>]`.
+2. Streamlit Community Cloud → la app → *Settings* → *Secrets*: pegar un bloque por persona. Debe haber
+   al menos un `admin`. Guardar; la app toma los cambios sola.
+3. Para quitarle el acceso a alguien, borrar su bloque. Para cambiar una clave, generar el bloque de nuevo.
+
+Mientras no exista ningún usuario `admin` en `USUARIOS`, el programa sigue pidiendo solo `APP_PASSWORD`
+(perfil administrador). Si la lista tiene errores, el administrador los ve en la barra lateral.
 
 ## Lo que se ve de Streamlit
 

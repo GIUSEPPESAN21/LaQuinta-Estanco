@@ -24,7 +24,7 @@ def render(ctx: Ctx) -> None:
                          value=ctx.cfg.get("venta.verificar_edad", "si") == "si")
         valores["venta.verificar_edad"] = "si" if edad else "no"
         if st.form_submit_button("Guardar", type="primary"):
-            if ejecutar(lambda: config.guardar(ctx.store, valores) or True, "Datos guardados"):
+            if ejecutar(lambda: config.guardar(ctx.store, valores, rol=ctx.rol) or True, "Datos guardados"):
                 st.rerun()
 
     st.subheader("Base de datos y respaldo", anchor=False)

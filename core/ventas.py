@@ -18,6 +18,7 @@ import pandas as pd
 from core import schema
 from core.inventario import etiqueta, stock_por_sku
 from core.money import format_cop
+from core.permisos import ANULAR_VENTA, VENDER, requerir
 from core.storage import Store
 from core.textos import limpiar
 from core.timeutil import BOGOTA, local_date, now_utc, to_iso_utc
@@ -91,8 +92,11 @@ def registrar_venta(
     exigir_edad: bool = True,
     nota: str = "",
     ahora: datetime | None = None,
+    *,
+    rol: str,
 ) -> dict:
     """Registra la venta y descuenta el stock. Devuelve la fila de la venta."""
+    requerir(rol, VENDER)
     ahora = ahora or now_utc()
     if not items:
         raise VentaError("El carrito está vacío.")
@@ -188,8 +192,9 @@ def registrar_venta(
     return venta
 
 
-def anular_venta(store: Store, venta_id: int, motivo: str, ahora: datetime | None = None) -> None:
+def anular_venta(store: Store, venta_id: int, motivo: str, ahora: datetime | None = None, *, rol: str) -> None:
     """Anula una venta y devuelve sus unidades al stock (deja rastro en movimientos)."""
+    requerir(rol, ANULAR_VENTA)
     ahora = ahora or now_utc()
     motivo = limpiar(motivo)
     if not motivo:

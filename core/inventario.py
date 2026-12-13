@@ -13,6 +13,7 @@ import pandas as pd
 
 from core import schema
 from core.money import round_half_up_pesos
+from core.permisos import GESTIONAR_INVENTARIO, requerir
 from core.storage import Store, Transaccion
 from core.textos import limpiar
 from core.timeutil import local_date, now_utc, to_iso_utc
@@ -90,14 +91,18 @@ def _producto(productos: pd.DataFrame, sku: str) -> pd.Series:
 
 
 # ---------------------------------------------------------------- productos
-def crear_producto(store: Store, p: ProductoNuevo, ahora: datetime | None = None) -> str:
+def crear_producto(store: Store, p: ProductoNuevo, ahora: datetime | None = None, *, rol: str) -> str:
+    requerir(rol, GESTIONAR_INVENTARIO)
     ahora = ahora or now_utc()
     with store.transaction(f"Nuevo producto: {limpiar(p.nombre, 60)}") as tx:
         return _agregar_producto(tx, p, ahora)
 
 
-def crear_productos_lote(store: Store, productos: list[ProductoNuevo], ahora: datetime | None = None) -> list[str]:
+def crear_productos_lote(
+    store: Store, productos: list[ProductoNuevo], ahora: datetime | None = None, *, rol: str
+) -> list[str]:
     """Carga masiva en UNA sola transacción: o entran todos o ninguno."""
+    requerir(rol, GESTIONAR_INVENTARIO)
     ahora = ahora or now_utc()
     if not productos:
         raise InventarioError("No hay productos para cargar.")
@@ -178,7 +183,8 @@ CAMPOS_EDITABLES = {
 }
 
 
-def editar_producto(store: Store, sku: str, cambios: dict) -> None:
+def editar_producto(store: Store, sku: str, cambios: dict, *, rol: str) -> None:
+    requerir(rol, GESTIONAR_INVENTARIO)
     desconocidos = set(cambios) - CAMPOS_EDITABLES
     if desconocidos:
         raise InventarioError(f"Campos no editables: {', '.join(sorted(desconocidos))}")
@@ -218,8 +224,11 @@ def registrar_entrada(
     costo_unitario: int,
     nota: str = "",
     ahora: datetime | None = None,
+    *,
+    rol: str,
 ) -> None:
     """Entrada de mercancía (compra al proveedor). Actualiza el costo promedio ponderado."""
+    requerir(rol, GESTIONAR_INVENTARIO)
     ahora = ahora or now_utc()
     _validar_enteros(unidades=unidades, costo_unitario=costo_unitario)
     if unidades == 0:
@@ -238,8 +247,11 @@ def registrar_entrada(
         tx.agregar(schema.MOVIMIENTOS, [_mov(tx, sku, "entrada", unidades, costo_unitario, "", nota, ahora)])
 
 
-def ajustar_stock(store: Store, sku: str, stock_contado: int, motivo: str, ahora: datetime | None = None) -> int:
+def ajustar_stock(
+    store: Store, sku: str, stock_contado: int, motivo: str, ahora: datetime | None = None, *, rol: str
+) -> int:
     """Ajuste por conteo físico (rotura, merma, error). Devuelve la diferencia aplicada."""
+    requerir(rol, GESTIONAR_INVENTARIO)
     ahora = ahora or now_utc()
     _validar_enteros(stock_contado=stock_contado)
     motivo = limpiar(motivo)

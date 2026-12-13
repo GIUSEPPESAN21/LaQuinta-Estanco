@@ -1,5 +1,18 @@
 # Cambios
 
+## 0.4.0 · 2026-12-13
+- Perfiles de acceso: **Administrador** (todo el panel: Hoy, Vender, Inventario, Ventas, Cuadre de caja,
+  Reportes e IA, Ajustes) y **Vendedor** (solo Vender; entra directo a la caja).
+- Cada persona entra con su usuario y su clave. Las claves se guardan solo como huella PBKDF2-SHA256 con sal
+  propia (600.000 vueltas), nunca en texto. Se crean con `tools/crear_usuario.py`.
+- El permiso se revisa también por dentro: aunque alguien abra una pantalla por enlace directo, el vendedor no
+  puede crear ni editar productos, registrar entradas, ajustar stock, anular ventas, cerrar caja ni cambiar los
+  datos del negocio.
+- 5 intentos fallidos bloquean ese usuario 15 minutos; el mensaje no dice si el usuario existe.
+- La barra lateral muestra quién inició sesión y con qué perfil.
+- Compatible con lo de antes: sin la lista `USUARIOS` se sigue entrando con la clave única `APP_PASSWORD`
+  (perfil administrador).
+
 ## 0.3.0 · 2026-12-07
 - Diseño de marca: contenido centrado (ancho máximo 1240 px), letra base de 19 px, franja negra con borde dorado
   en cada pantalla y logo provisional «Estanco La Quinta» en la barra lateral.

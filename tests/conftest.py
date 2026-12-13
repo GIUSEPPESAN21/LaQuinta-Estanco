@@ -34,7 +34,7 @@ def store_con_productos(store: Store) -> Store:
             precio_paquete=20000,
             stock_inicial=30,
         ),
-        ahora=AHORA,
+        ahora=AHORA, rol="admin"
     )
     crear_producto(
         store,
@@ -47,6 +47,6 @@ def store_con_productos(store: Store) -> Store:
             stock_minimo=4,
             stock_inicial=5,
         ),
-        ahora=AHORA,
+        ahora=AHORA, rol="admin"
     )
     return store

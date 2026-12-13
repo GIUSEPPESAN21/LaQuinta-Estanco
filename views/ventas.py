@@ -86,5 +86,5 @@ def render(ctx: Ctx) -> None:
             st.markdown("**Anular venta** (devuelve los productos al inventario)")
             motivo = st.text_input("Motivo", placeholder="Ej.: se registró dos veces")
             if st.form_submit_button("Anular", type="primary"):
-                if ejecutar(lambda: anular_venta(ctx.store, int(venta["id"]), motivo) or True, "Venta anulada"):
+                if ejecutar(lambda: anular_venta(ctx.store, int(venta["id"]), motivo, rol=ctx.rol) or True, "Venta anulada"):
                     st.rerun()
