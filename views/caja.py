@@ -14,12 +14,14 @@ def render(ctx: Ctx) -> None:
     encabezado("Cuadre de caja", "Base + ventas en efectivo frente a lo contado")
     hoy = local_date(now_utc())
     dia = st.date_input("Día", value=hoy, max_value=hoy, format="DD/MM/YYYY")
-    r = caja.resumen_dia(ctx.store.tabla(schema.VENTAS), dia)
+    salidas = ctx.store.tabla(schema.SALIDAS_CAJA)
+    r = caja.resumen_dia(ctx.store.tabla(schema.VENTAS), dia, salidas)
 
-    c1, c2, c3 = st.columns(3)
+    c1, c2, c3, c4 = st.columns(4)
     c1.metric("Vendido en el día", cop(r.total), border=True)
     c2.metric("Ventas", r.num_ventas, border=True)
     c3.metric("Anuladas", r.anuladas, border=True)
+    c4.metric("Salidas de efectivo", cop(r.salidas), border=True)
     st.dataframe(
         [{"Medio de pago": m, "Valor": cop(v)} for m, v in r.por_medio.items()],
         hide_index=True,
@@ -28,6 +30,7 @@ def render(ctx: Ctx) -> None:
 
     cierres = ctx.store.tabla(schema.CIERRES_CAJA)
     ya = cierres[cierres["fecha_local"] == dia.isoformat()]
+    _salidas(ctx, salidas, dia, abierta=ya.empty and dia == hoy)
     if not ya.empty:
         f = ya.iloc[0]
         st.success(f"La caja de este día ya se cerró. Diferencia: {cop(int(f['diferencia']))}.")
@@ -44,8 +47,10 @@ def render(ctx: Ctx) -> None:
         except DineroInvalidoError:
             st.error("Escriba los valores en pesos, sin decimales.")
             return
-        esperado = base + r.efectivo
-        st.markdown(f"Efectivo esperado: base {cop(base)} + ventas en efectivo {cop(r.efectivo)} = **{cop(esperado)}**")
+        esperado = r.esperado(base)
+        menos = f" − salidas {cop(r.salidas)}" if r.salidas else ""
+        st.markdown(f"Efectivo esperado: base {cop(base)} + ventas en efectivo {cop(r.efectivo)}{menos} = "
+                    f"**{cop(esperado)}**")
         if contado:
             dif = contado - esperado
             (st.success if dif == 0 else st.warning)(
@@ -59,13 +64,53 @@ def render(ctx: Ctx) -> None:
         st.dataframe(
             con_pesos(cierres.sort_values("fecha_local", ascending=False)[
                 ["fecha_local", "base_inicial", "ventas_efectivo", "efectivo_esperado", "efectivo_contado",
-                 "diferencia", "ventas_otros_medios", "num_ventas", "nota"]
+                 "diferencia", "salidas_efectivo", "ventas_otros_medios", "num_ventas", "nota"]
             ], "base_inicial", "ventas_efectivo", "efectivo_esperado", "efectivo_contado", "diferencia",
-                "ventas_otros_medios"),
+                "salidas_efectivo", "ventas_otros_medios"),
             hide_index=True,
             width="stretch",
             column_config={"fecha_local": "Día", "base_inicial": "Base", "ventas_efectivo": "Ventas efectivo",
                            "efectivo_esperado": "Esperado", "efectivo_contado": "Contado",
-                           "diferencia": "Diferencia", "ventas_otros_medios": "Otros medios",
+                           "diferencia": "Diferencia", "salidas_efectivo": "Salidas",
+                           "ventas_otros_medios": "Otros medios",
                            "num_ventas": "Ventas", "nota": "Nota"},
         )
+
+
+def _salidas(ctx: Ctx, salidas, dia, abierta: bool) -> None:
+    del_dia = salidas[salidas["fecha_local"] == dia.isoformat()]
+    st.subheader("Salidas de efectivo", anchor=False)
+    if abierta:
+        st.caption("Plata que sale del cajón: pago a un proveedor, hielo, un domicilio o un retiro del dueño. "
+                   "Se resta del efectivo esperado.")
+        with st.form("salida", clear_on_submit=True):
+            a, b = st.columns([1, 1.4])
+            valor_txt = a.text_input("Valor", placeholder="Ej. 45000")
+            concepto = b.selectbox("Concepto", schema.CONCEPTOS_SALIDA)
+            nota = st.text_input("Detalle (obligatorio si es «Otro»)")
+            if st.form_submit_button("Registrar salida", icon=":material/remove_circle:"):
+                try:
+                    valor = parse_pesos(valor_txt or "0")
+                except DineroInvalidoError:
+                    st.error("Escriba el valor en pesos, sin decimales.")
+                else:
+                    if ejecutar(lambda: caja.registrar_salida(ctx.store, valor, concepto, nota, rol=ctx.rol), "Salida registrada"):
+                        st.rerun()
+    if del_dia.empty:
+        if not abierta:
+            st.caption("No hubo salidas ese día.")
+        return
+    st.dataframe(
+        con_pesos(del_dia[["hora_local", "concepto", "valor", "nota"]], "valor"),
+        hide_index=True, width="stretch",
+        column_config={"hora_local": "Hora", "concepto": "Concepto", "valor": "Valor", "nota": "Detalle"},
+    )
+    if abierta:
+        opciones = {f"{r['hora_local']} · {r['concepto']} · {cop(int(r['valor']))}": int(r["id"])
+                    for _, r in del_dia.iterrows()}
+        c1, c2 = st.columns([2, 1], vertical_alignment="bottom")
+        elegida = c1.selectbox("Corregir una salida mal escrita", list(opciones), index=None,
+                               placeholder="Elija la salida a borrar")
+        if c2.button("Borrar salida", disabled=elegida is None, width="stretch"):
+            if ejecutar(lambda: caja.borrar_salida(ctx.store, opciones[elegida], rol=ctx.rol) or True, "Salida borrada"):
+                st.rerun()

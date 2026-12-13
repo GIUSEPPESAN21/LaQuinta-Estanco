@@ -30,6 +30,11 @@ quitar un usuario, escriba a SAVA.
 
 ## Cuadre de caja
 Al cerrar, escriba la base con la que abrió y el efectivo contado. El programa dice si cuadra, sobra o falta.
+- **Salidas de efectivo**: si saca plata del cajón (pago a un proveedor, hielo, un domicilio, retiro del dueño),
+  regístrela el mismo día en Cuadre de caja. Se resta del efectivo esperado. Una salida mal escrita se puede borrar
+  mientras la caja siga abierta.
+- Después de cerrar la caja de un día ya no se pueden anular ventas de ese día ni registrar salidas. Si devuelve
+  plata de una venta de un día cerrado, regístrela como salida de hoy y haga un ajuste de inventario.
 
 ## Reportes e IA
 Elija el periodo y vea ventas, utilidad, horas fuertes y productos estrella. Descargue el informe en PDF.

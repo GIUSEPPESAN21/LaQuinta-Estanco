@@ -19,6 +19,7 @@ MOVIMIENTOS = "movimientos"
 VENTAS = "ventas"
 VENTA_ITEMS = "venta_items"
 CIERRES_CAJA = "cierres_caja"
+SALIDAS_CAJA = "salidas_caja"
 CONFIG = "config"
 
 COLUMNAS: dict[str, list[str]] = {
@@ -86,7 +87,10 @@ COLUMNAS: dict[str, list[str]] = {
         "ventas_otros_medios",
         "num_ventas",
         "nota",
+        "salidas_efectivo",
     ],
+    # Plata que sale del cajón durante el día (proveedor, hielo, domicilio, retiro del dueño).
+    SALIDAS_CAJA: ["id", "fecha_utc", "fecha_local", "hora_local", "concepto", "valor", "nota"],
     CONFIG: ["clave", "valor"],
 }
 
@@ -107,11 +111,15 @@ COLUMNAS_ENTERAS: dict[str, set[str]] = {
         "diferencia",
         "ventas_otros_medios",
         "num_ventas",
+        "salidas_efectivo",
     },
+    SALIDAS_CAJA: {"id", "valor"},
     CONFIG: set(),
 }
 
 TIPOS_MOVIMIENTO = ("inicial", "entrada", "venta", "anulacion", "ajuste")
+
+CONCEPTOS_SALIDA = ("Pago a proveedor", "Compra para el local", "Domicilio", "Retiro del dueño", "Otro")
 
 MEDIOS_PAGO = ("Efectivo", "Nequi", "Daviplata", "Transferencia", "Datáfono")
 
