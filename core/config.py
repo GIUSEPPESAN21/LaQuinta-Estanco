@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from core import schema
+from core.permisos import CONFIGURAR_NEGOCIO, requerir
 from core.storage import Store
 from core.textos import limpiar
 
@@ -34,7 +35,8 @@ def leer(store: Store) -> dict[str, str]:
     return cfg
 
 
-def guardar(store: Store, cambios: dict[str, str]) -> None:
+def guardar(store: Store, cambios: dict[str, str], *, rol: str) -> None:
+    requerir(rol, CONFIGURAR_NEGOCIO)
     with store.transaction("Actualiza datos del negocio") as tx:
         df = tx.tabla(schema.CONFIG)
         actual = {str(r["clave"]): str(r["valor"]) for _, r in df.iterrows()}

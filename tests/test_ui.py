@@ -31,19 +31,48 @@ def _vista(modulo: str) -> AppTest:
     return at
 
 
-def test_login():
+def _entrar(at: AppTest, usuario: str, clave: str) -> AppTest:
+    campos = {t.label: t for t in at.text_input}
+    if "Usuario" in campos:
+        campos["Usuario"].input(usuario)
+    campos["Clave"].input(clave)
+    at.button[0].click()
+    at.run()
+    assert not at.exception, at.exception
+    return at
+
+
+def test_login_demo_por_perfil():
     at = AppTest.from_file(APP, default_timeout=90)
     at.run()
     assert not at.exception
-    at.text_input[0].input("mala")
-    at.button[0].click()
-    at.run()
-    assert any("incorrecta" in e.value for e in at.error)
-    at.text_input[0].input("demo")
-    at.button[0].click()
-    at.run()
-    assert not at.exception
+    _entrar(at, "admin", "mala")
+    assert any("incorrectos" in e.value for e in at.error)
+    _entrar(at, "admin", "demo1234")
     assert not any(t.label == "Clave" for t in at.text_input)  # ya no está el formulario de acceso
+    assert at.session_state["usuario"].rol == "admin"
+    assert any("Administrador" in c.value for c in at.sidebar.caption)
+
+
+def test_vendedor_abre_directo_en_vender():
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.run()
+    _entrar(at, "vendedor", "demo1234")
+    assert at.session_state["usuario"].rol == "vendedor"
+    assert any("Vendedor" in c.value for c in at.sidebar.caption)
+    # La pantalla que se abre es la de vender (buscador de productos).
+    assert any(t.key == "buscar_producto" for t in at.text_input)
+
+
+def test_clave_unica_de_siempre_sigue_funcionando():
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["APP_PASSWORD"] = "clave-del-negocio"
+    at.run()
+    assert [t.label for t in at.text_input] == ["Clave"]  # sin campo de usuario
+    _entrar(at, "", "otra")
+    assert any("incorrecta" in e.value for e in at.error)
+    _entrar(at, "", "clave-del-negocio")
+    assert at.session_state["usuario"].rol == "admin"
 
 
 @pytest.mark.parametrize("modulo", ["inicio", "vender", "inventario", "ventas", "caja", "reportes", "ajustes"])
@@ -63,3 +92,48 @@ def test_venta_completa_desde_la_interfaz():
     assert not at.exception, at.exception
     assert at.session_state["ultima_venta"]["total"] == 52000
     assert any("Venta V-" in s.value for s in at.success)
+
+
+def test_usuarios_desde_los_secrets():
+    from core import auth
+
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["APP_PASSWORD"] = "clave-del-negocio"
+    at.secrets["USUARIOS"] = {
+        "dueno": {"nombre": "Dueño", "rol": "admin", "clave": auth.hash_clave("dueno-2026", iteraciones=1_000)},
+        "ana": {"nombre": "Ana", "rol": "vendedor", "clave": auth.hash_clave("ana-2026x", iteraciones=1_000)},
+        "pepe": {"nombre": "Pepe", "rol": "vendedor", "clave": "en-texto"},
+    }
+    at.run()
+    assert [t.label for t in at.text_input] == ["Usuario", "Clave"]
+    _entrar(at, "ana", "clave-del-negocio")  # con usuarios, la clave única ya no abre
+    assert at.error
+    _entrar(at, "ana", "ana-2026x")
+    assert at.session_state["usuario"].nombre == "Ana"
+    assert not any("pepe" in w.value for w in at.sidebar.warning)  # el vendedor no ve la configuración
+
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["USUARIOS"] = {
+        "dueno": {"nombre": "Dueño", "rol": "admin", "clave": auth.hash_clave("dueno-2026", iteraciones=1_000)},
+        "pepe": {"nombre": "Pepe", "rol": "vendedor", "clave": "en-texto"},
+    }
+    at.run()
+    _entrar(at, "DUENO", "dueno-2026")
+    assert at.session_state["usuario"].rol == "admin"
+    assert any("pepe" in w.value for w in at.sidebar.warning)  # el admin sí ve el error de la lista
+
+
+def test_quitar_usuario_cierra_su_sesion():
+    from core import auth
+
+    h = auth.hash_clave("ana-2026x", iteraciones=1_000)
+    admin = {"nombre": "Dueño", "rol": "admin", "clave": h}
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["USUARIOS"] = {"dueno": admin, "ana": {"nombre": "Ana", "rol": "vendedor", "clave": h}}
+    at.run()
+    _entrar(at, "ana", "ana-2026x")
+    assert at.session_state["usuario"].usuario == "ana"
+    at.secrets["USUARIOS"] = {"dueno": admin}
+    at.run()
+    assert "usuario" not in at.session_state
+    assert [t.label for t in at.text_input] == ["Usuario", "Clave"]

@@ -1,20 +1,88 @@
-"""Acceso al programa con una clave de administrador guardada en los secrets.
+"""Acceso al programa: usuarios con perfil (administrador o vendedor) y clave propia.
 
-La suscripción incluye un solo acceso. Los usuarios por rol (vendedor,
-administrador) vienen con la licencia de SAVA Stock.
+Los usuarios viven en los secrets de Streamlit, nunca en el repositorio ni en la base:
+
+    [USUARIOS.carlos]
+    nombre = "Carlos Pérez"
+    rol = "admin"            # "admin" o "vendedor"
+    clave = "pbkdf2_sha256$600000$<sal>$<hash>"   # generada con tools/crear_usuario.py
+
+La clave nunca se guarda en texto: solo su huella PBKDF2-SHA256 con sal propia.
+Sin la tabla `USUARIOS`, el programa sigue con la clave única `APP_PASSWORD` de siempre
+(perfil administrador), para no dejar por fuera al negocio el día de la actualización.
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
+import secrets
+import threading
+import time
+from collections.abc import Mapping
+from dataclasses import dataclass
+from functools import lru_cache
+
+from core.permisos import ADMIN, ROLES
 
 MAX_INTENTOS = 5
+BLOQUEO_SEGUNDOS = 15 * 60
+ITERACIONES = 600_000  # recomendación OWASP 2023 para PBKDF2-SHA256
+PREFIJO = "pbkdf2_sha256"
+LARGO_MINIMO_CLAVE = 8
+USUARIO_UNICO = "admin"  # usuario implícito del modo de clave única (APP_PASSWORD)
+
+
+@dataclass(frozen=True)
+class Usuario:
+    usuario: str
+    nombre: str
+    rol: str
+
+
+# --- Claves -------------------------------------------------------------------------------------
+
+
+def _b64(b: bytes) -> str:
+    return base64.urlsafe_b64encode(b).decode("ascii").rstrip("=")
+
+
+def _desde_b64(s: str) -> bytes:
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+def hash_clave(clave: str, iteraciones: int = ITERACIONES, sal: bytes | None = None) -> str:
+    """Huella para guardar en los secrets: `pbkdf2_sha256$<iteraciones>$<sal>$<hash>`."""
+    if len(clave) < LARGO_MINIMO_CLAVE:
+        raise ValueError(f"La clave debe tener al menos {LARGO_MINIMO_CLAVE} caracteres.")
+    sal = sal or secrets.token_bytes(16)
+    dk = hashlib.pbkdf2_hmac("sha256", clave.encode("utf-8"), sal, iteraciones)
+    return f"{PREFIJO}${iteraciones}${_b64(sal)}${_b64(dk)}"
+
+
+def es_hash(guardada: str) -> bool:
+    partes = (guardada or "").split("$")
+    return len(partes) == 4 and partes[0] == PREFIJO and partes[1].isdigit()
+
+
+def verificar_clave(ingresada: str, guardada: str) -> bool:
+    """Compara en tiempo constante contra una huella PBKDF2."""
+    if not ingresada or not es_hash(guardada):
+        return False
+    _, iteraciones, sal, esperado = guardada.split("$")
+    try:
+        dk = hashlib.pbkdf2_hmac("sha256", ingresada.encode("utf-8"), _desde_b64(sal), int(iteraciones))
+        return hmac.compare_digest(dk, _desde_b64(esperado))
+    except (ValueError, TypeError):
+        return False
 
 
 def clave_valida(ingresada: str, configurada: str) -> bool:
-    """Compara en tiempo constante. Acepta la clave en texto o como `sha256:<hex>`."""
+    """Clave única de siempre (`APP_PASSWORD`): huella PBKDF2, `sha256:<hex>` o texto."""
     if not configurada or not ingresada:
         return False
+    if es_hash(configurada):
+        return verificar_clave(ingresada, configurada)
     if configurada.startswith("sha256:"):
         digest = hashlib.sha256(ingresada.encode("utf-8")).hexdigest()
         return hmac.compare_digest(digest, configurada.removeprefix("sha256:").strip().lower())
@@ -23,3 +91,127 @@ def clave_valida(ingresada: str, configurada: str) -> bool:
 
 def bloqueado(intentos_fallidos: int) -> bool:
     return intentos_fallidos >= MAX_INTENTOS
+
+
+# --- Usuarios -----------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Directorio:
+    """Usuarios válidos leídos de los secrets, con las claves en huella."""
+
+    usuarios: dict[str, tuple[Usuario, str]]
+    errores: tuple[str, ...] = ()
+
+    @property
+    def activo(self) -> bool:
+        """Hay al menos un administrador: se entra con usuario y clave."""
+        return any(u.rol == ADMIN for u, _ in self.usuarios.values())
+
+
+def normalizar_usuario(usuario: str) -> str:
+    return (usuario or "").strip().lower()
+
+
+def cargar_usuarios(tabla: Mapping | None) -> Directorio:
+    """Lee la tabla `USUARIOS` de los secrets. Lo inválido se descarta y se informa en `errores`."""
+    usuarios: dict[str, tuple[Usuario, str]] = {}
+    errores: list[str] = []
+    for clave_usuario, datos in (tabla or {}).items():
+        usuario = normalizar_usuario(str(clave_usuario))
+        if not usuario or not isinstance(datos, Mapping):
+            errores.append(f"Usuario «{clave_usuario}»: formato inválido.")
+            continue
+        rol = str(datos.get("rol", "")).strip().lower()
+        huella = str(datos.get("clave", "")).strip()
+        nombre = str(datos.get("nombre", "")).strip() or usuario
+        if rol not in ROLES:
+            errores.append(f"Usuario «{usuario}»: perfil «{rol}» no existe (use admin o vendedor).")
+            continue
+        if not es_hash(huella):
+            errores.append(f"Usuario «{usuario}»: la clave debe ir como huella (tools/crear_usuario.py), nunca en texto.")
+            continue
+        if usuario in usuarios:
+            errores.append(f"Usuario «{usuario}» repetido.")
+            continue
+        usuarios[usuario] = (Usuario(usuario=usuario, nombre=nombre, rol=rol), huella)
+    d = Directorio(usuarios=usuarios, errores=tuple(errores))
+    if usuarios and not d.activo:
+        errores.append("No hay ningún usuario con perfil admin: se mantiene la clave única.")
+        d = Directorio(usuarios=usuarios, errores=tuple(errores))
+    return d
+
+
+# Bloqueo por usuario (sobrevive a cerrar la pestaña; dura mientras el servidor esté encendido).
+_candado = threading.Lock()
+_fallos: dict[str, list[float]] = {}
+_bloqueado_hasta: dict[str, float] = {}
+
+
+@lru_cache(maxsize=1)
+def _huella_ficticia() -> str:
+    return hash_clave(secrets.token_urlsafe(16))
+
+
+def usuario_bloqueado(usuario: str, ahora: float | None = None) -> bool:
+    ahora = time.monotonic() if ahora is None else ahora
+    usuario = normalizar_usuario(usuario)
+    with _candado:
+        hasta = _bloqueado_hasta.get(usuario)
+        if hasta is None:
+            return False
+        if ahora >= hasta:
+            _bloqueado_hasta.pop(usuario, None)
+            _fallos.pop(usuario, None)
+            return False
+        return True
+
+
+def _registrar_fallo(usuario: str, ahora: float) -> None:
+    with _candado:
+        recientes = [t for t in _fallos.get(usuario, []) if ahora - t < BLOQUEO_SEGUNDOS] + [ahora]
+        _fallos[usuario] = recientes
+        if len(recientes) >= MAX_INTENTOS:
+            _bloqueado_hasta[usuario] = ahora + BLOQUEO_SEGUNDOS
+
+
+def reiniciar_bloqueos() -> None:
+    """Solo para pruebas."""
+    with _candado:
+        _fallos.clear()
+        _bloqueado_hasta.clear()
+
+
+@dataclass(frozen=True)
+class ResultadoAcceso:
+    usuario: Usuario | None
+    motivo: str = ""
+
+    @property
+    def ok(self) -> bool:
+        return self.usuario is not None
+
+
+def iniciar_sesion(directorio: Directorio, usuario: str, clave: str, ahora: float | None = None) -> ResultadoAcceso:
+    """Valida usuario y clave. Mensaje genérico y tiempo parejo: no revela si el usuario existe."""
+    ahora = time.monotonic() if ahora is None else ahora
+    usuario = normalizar_usuario(usuario)
+    if usuario_bloqueado(usuario, ahora):
+        return ResultadoAcceso(None, "Demasiados intentos con este usuario. Espere 15 minutos.")
+    registro = directorio.usuarios.get(usuario)
+    if registro is None:
+        verificar_clave(clave or "x", _huella_ficticia())
+        _registrar_fallo(usuario, ahora)
+        return ResultadoAcceso(None, "Usuario o clave incorrectos.")
+    datos, huella = registro
+    if not verificar_clave(clave, huella):
+        _registrar_fallo(usuario, ahora)
+        return ResultadoAcceso(None, "Usuario o clave incorrectos.")
+    with _candado:
+        _fallos.pop(usuario, None)
+    return ResultadoAcceso(datos)
+
+
+def usuario_unico(nombre_negocio: str = "") -> Usuario:
+    """Quien entra con la clave única `APP_PASSWORD`: administrador."""
+    return Usuario(usuario=USUARIO_UNICO, nombre=nombre_negocio or "Administrador", rol=ADMIN)

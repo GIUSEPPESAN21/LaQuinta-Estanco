@@ -51,7 +51,7 @@ def render(ctx: Ctx) -> None:
             (st.success if dif == 0 else st.warning)(
                 "La caja cuadra." if dif == 0 else f"{'Sobran' if dif > 0 else 'Faltan'} {cop(abs(dif))}."
             )
-        if enviar and ejecutar(lambda: caja.cerrar_caja(ctx.store, dia, base, contado, nota), "Caja cerrada"):
+        if enviar and ejecutar(lambda: caja.cerrar_caja(ctx.store, dia, base, contado, nota, rol=ctx.rol), "Caja cerrada"):
             st.rerun()
 
     if not cierres.empty:

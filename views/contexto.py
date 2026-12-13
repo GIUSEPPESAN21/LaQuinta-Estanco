@@ -1,6 +1,7 @@
 """Conexión con la base y utilidades compartidas por las pantallas (solo interfaz)."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 import streamlit as st
@@ -9,6 +10,7 @@ from core import config as cfg_mod
 from core import demo, schema
 from core.inventario import pedido_sugerido, stock_por_sku, tabla_inventario
 from core.money import format_cop
+from core.permisos import CONFIGURAR_NEGOCIO, VENDEDOR, puede
 from core.storage import BaseNoDisponibleError, ConflictoError, GitHubBackend, MemoryBackend, Store
 from core.timeutil import local_date, now_utc
 
@@ -18,6 +20,8 @@ class Ctx:
     store: Store
     cfg: dict[str, str]
     en_la_nube: bool
+    # Perfil de quien inició sesión. Por defecto el de menos permisos; app.py lo fija tras el acceso.
+    rol: str = VENDEDOR
 
     @property
     def es_demo(self) -> bool:
@@ -33,6 +37,17 @@ def _secreto(nombre: str, defecto: str = "") -> str:
 
 def secreto(nombre: str, defecto: str = "") -> str:
     return _secreto(nombre, defecto)
+
+
+def secreto_tabla(nombre: str) -> Mapping | None:
+    """Tabla de los secrets (p. ej. `USUARIOS`) como diccionario, o None si no está."""
+    try:
+        valor = st.secrets.get(nombre)
+    except (FileNotFoundError, KeyError, st.errors.StreamlitSecretNotFoundError):
+        return None
+    if not isinstance(valor, Mapping):
+        return None
+    return {k: dict(v) if isinstance(v, Mapping) else v for k, v in valor.items()}
 
 
 def hay_nube() -> bool:
@@ -125,14 +140,15 @@ def pedido(ctx: Ctx):
 def estado_guardado(ctx: Ctx) -> None:
     """Indicador en la barra lateral: guardado, guardando o con problema."""
     if ctx.en_la_nube:
-        _indicador(ctx.store)
+        _indicador(ctx.store, puede(ctx.rol, CONFIGURAR_NEGOCIO))
 
 
 @st.fragment(run_every=4)
-def _indicador(store: Store) -> None:
+def _indicador(store: Store, es_admin: bool = True) -> None:
     e = store.estado_sync()
     if e.en_conflicto:
-        st.error("La base cambió fuera del programa. Vaya a Ajustes.", icon=":material/sync_problem:")
+        donde = "Vaya a Ajustes." if es_admin else "Avise al administrador."
+        st.error(f"La base cambió fuera del programa. {donde}", icon=":material/sync_problem:")
     elif e.error:
         st.warning("Sin conexión: los cambios se guardan cuando vuelva internet.", icon=":material/cloud_off:")
     elif e.pendiente:

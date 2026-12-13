@@ -3,13 +3,40 @@ from __future__ import annotations
 
 import streamlit as st
 
-from core import auth
+from core import auth, permisos
 from views import ajustes, caja, inicio, inventario, reportes, vender, ventas
-from views.contexto import estado_guardado, hay_nube, obtener_ctx, secreto
+from views.contexto import estado_guardado, hay_nube, obtener_ctx, secreto, secreto_tabla
 from views.ui import encabezado, estilos, sello_sava
 
 st.set_page_config(page_title="Estanco La Quinta · SAVA Stock", page_icon=":material/liquor:", layout="wide")
 estilos()
+
+
+CLAVE_DEMO = "demo1234"
+
+
+@st.cache_resource(show_spinner=False)
+def _directorio_demo() -> auth.Directorio:
+    """Usuarios de prueba del modo demostración (sin base en la nube): uno por perfil."""
+    huella = auth.hash_clave(CLAVE_DEMO, iteraciones=1_000)
+    return auth.cargar_usuarios({
+        "admin": {"nombre": "Administrador (demo)", "rol": permisos.ADMIN, "clave": huella},
+        "vendedor": {"nombre": "Vendedor (demo)", "rol": permisos.VENDEDOR, "clave": huella},
+    })
+
+
+def _directorio() -> auth.Directorio:
+    tabla = secreto_tabla("USUARIOS")
+    if tabla is None and not secreto("APP_PASSWORD") and not hay_nube():
+        return _directorio_demo()
+    return auth.cargar_usuarios(tabla)
+
+
+def _entrar(usuario: auth.Usuario) -> None:
+    st.session_state["autenticado"] = True
+    st.session_state["usuario"] = usuario
+    st.session_state["intentos_fallidos"] = 0
+    st.rerun()
 
 
 def _login(nombre: str) -> None:
@@ -17,52 +44,87 @@ def _login(nombre: str) -> None:
     with centro:
         st.write("")
         encabezado(nombre, "Inventario y ventas · SAVA Stock")
-        configurada = secreto("APP_PASSWORD")
-        if not configurada and not hay_nube():
-            configurada = "demo"
-            st.info("Modo demostración sin base en la nube. Clave: **demo**")
-        if not configurada:
-            st.error("Falta APP_PASSWORD en los secrets de Streamlit. Ver DEPLOY.md.")
-            st.stop()
-        fallidos = st.session_state.get("intentos_fallidos", 0)
-        if auth.bloqueado(fallidos):
-            st.error("Demasiados intentos fallidos. Cierre esta pestaña y vuelva a intentarlo más tarde.")
-            st.stop()
-        with st.form("login"):
-            clave = st.text_input("Clave", type="password")
-            if st.form_submit_button("Entrar", type="primary", width="stretch"):
-                if auth.clave_valida(clave, configurada):
-                    st.session_state["autenticado"] = True
-                    st.session_state["intentos_fallidos"] = 0
-                    st.rerun()
-                st.session_state["intentos_fallidos"] = fallidos + 1
-                st.error("Clave incorrecta.")
+        directorio = _directorio()
+        if directorio.activo:
+            _login_usuarios(directorio)
+        else:
+            _login_clave_unica(nombre)
+
+
+def _login_usuarios(directorio: auth.Directorio) -> None:
+    if not hay_nube() and secreto_tabla("USUARIOS") is None:
+        st.info(f"Modo demostración. Usuario **admin** o **vendedor**, clave **{CLAVE_DEMO}**")
+    with st.form("login"):
+        usuario = st.text_input("Usuario", autocomplete="username")
+        clave = st.text_input("Clave", type="password")
+        if st.form_submit_button("Entrar", type="primary", width="stretch"):
+            r = auth.iniciar_sesion(directorio, usuario, clave)
+            if r.ok:
+                _entrar(r.usuario)
+            st.error(r.motivo)
+
+
+def _login_clave_unica(nombre: str) -> None:
+    """Acceso de siempre: una sola clave (`APP_PASSWORD`) con perfil administrador."""
+    configurada = secreto("APP_PASSWORD")
+    if not configurada:
+        st.error("Falta APP_PASSWORD (o la lista USUARIOS) en los secrets de Streamlit. Ver DEPLOY.md.")
+        st.stop()
+    fallidos = st.session_state.get("intentos_fallidos", 0)
+    if auth.bloqueado(fallidos):
+        st.error("Demasiados intentos fallidos. Cierre esta pestaña y vuelva a intentarlo más tarde.")
+        st.stop()
+    with st.form("login"):
+        clave = st.text_input("Clave", type="password")
+        if st.form_submit_button("Entrar", type="primary", width="stretch"):
+            if auth.clave_valida(clave, configurada):
+                _entrar(auth.usuario_unico(nombre))
+            st.session_state["intentos_fallidos"] = fallidos + 1
+            st.error("Clave incorrecta.")
 
 
 def main() -> None:
     ctx = obtener_ctx()
     nombre = ctx.cfg.get("negocio.nombre", "Estanco La Quinta")
-    if not st.session_state.get("autenticado"):
+    usuario: auth.Usuario | None = st.session_state.get("usuario")
+    if not st.session_state.get("autenticado") or usuario is None:
         _login(nombre)
         return
+    directorio = _directorio()
+    if directorio.activo and directorio.usuarios.get(usuario.usuario, (None,))[0] != usuario:
+        # Le quitaron el acceso o le cambiaron el perfil en los secrets: vuelve a entrar.
+        st.session_state.clear()
+        _login(nombre)
+        return
+    ctx.rol = usuario.rol
 
     st.logo("assets/logo.svg", size="large", icon_image="assets/icono.svg")
     with st.sidebar:
         st.caption(f"{nombre} · {ctx.cfg.get('negocio.ciudad', '')}")
+        st.caption(f":material/person: {usuario.nombre} · {permisos.nombre_rol(usuario.rol)}")
+        errores = directorio.errores
+        if errores and permisos.puede(usuario.rol, permisos.CONFIGURAR_NEGOCIO):
+            st.warning("Revise la lista de usuarios en los secrets:\n\n" + "\n".join(f"- {e}" for e in errores))
         if ctx.es_demo:
             st.warning("Datos de demostración", icon=":material/science:")
         if not ctx.en_la_nube:
             st.caption("Sin base en la nube: los cambios se pierden al reiniciar.")
         estado_guardado(ctx)
 
+    todas = {
+        "hoy": (lambda: inicio.render(ctx), "Hoy", ":material/today:"),
+        "vender": (lambda: vender.render(ctx), "Vender", ":material/point_of_sale:"),
+        "inventario": (lambda: inventario.render(ctx), "Inventario", ":material/inventory_2:"),
+        "ventas": (lambda: ventas.render(ctx), "Ventas", ":material/receipt_long:"),
+        "caja": (lambda: caja.render(ctx), "Cuadre de caja", ":material/payments:"),
+        "reportes": (lambda: reportes.render(ctx), "Reportes e IA", ":material/insights:"),
+        "ajustes": (lambda: ajustes.render(ctx), "Ajustes", ":material/settings:"),
+    }
+    # Solo se registran las pantallas del perfil: las demás no existen para él, ni por enlace directo.
+    inicial = permisos.pantalla_inicial(ctx.rol)
     paginas = [
-        st.Page(lambda: inicio.render(ctx), title="Hoy", icon=":material/today:", url_path="hoy", default=True),
-        st.Page(lambda: vender.render(ctx), title="Vender", icon=":material/point_of_sale:", url_path="vender"),
-        st.Page(lambda: inventario.render(ctx), title="Inventario", icon=":material/inventory_2:", url_path="inventario"),
-        st.Page(lambda: ventas.render(ctx), title="Ventas", icon=":material/receipt_long:", url_path="ventas"),
-        st.Page(lambda: caja.render(ctx), title="Cuadre de caja", icon=":material/payments:", url_path="caja"),
-        st.Page(lambda: reportes.render(ctx), title="Reportes e IA", icon=":material/insights:", url_path="reportes"),
-        st.Page(lambda: ajustes.render(ctx), title="Ajustes", icon=":material/settings:", url_path="ajustes"),
+        st.Page(todas[p][0], title=todas[p][1], icon=todas[p][2], url_path=p, default=p == inicial)
+        for p in permisos.pantallas_permitidas(ctx.rol)
     ]
     nav = st.navigation(paginas)
     with st.sidebar:

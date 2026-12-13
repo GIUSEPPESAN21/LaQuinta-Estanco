@@ -100,12 +100,12 @@ def test_ventas_concurrentes_no_sobrevenden():
 
     s = Store(LentoBackend(0.0), guardar_en_segundo_plano=True)
     s.cargar()
-    crear_producto(s, ProductoNuevo("Ron", "Ron", "750", 60000, 40000, stock_inicial=5))
+    crear_producto(s, ProductoNuevo("Ron", "Ron", "750", 60000, 40000, stock_inicial=5), rol="admin")
     ok, err = [], []
 
     def vender():
         try:
-            registrar_venta(s, [ItemCarrito("LQ-0001", "unidad", 1)], "Nequi", edad_verificada=True)
+            registrar_venta(s, [ItemCarrito("LQ-0001", "unidad", 1)], "Nequi", edad_verificada=True, rol="admin")
             ok.append(1)
         except VentaError:
             err.append(1)

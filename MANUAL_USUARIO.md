@@ -1,5 +1,11 @@
 # Manual de uso · Estanco La Quinta
 
+## Entrar
+Cada persona entra con su usuario y su clave. El **administrador** ve todo el panel. El **vendedor** solo ve
+**Vender**: cobra ventas, pero no cambia precios ni inventario, no anula ventas y no ve reportes. Su nombre y
+perfil aparecen en la barra lateral. Después de 5 claves erradas, ese usuario espera 15 minutos. Para crear o
+quitar un usuario, escriba a SAVA.
+
 ## Vender
 1. Escanee el código de barras (se agrega 1 unidad sola) o escriba parte del nombre: «aguila lata», «antioqueño media».
 2. Use **+1** para una unidad o **×6 / ×30** para vender el paquete completo (six-pack, canasta).

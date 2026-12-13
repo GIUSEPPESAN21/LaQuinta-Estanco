@@ -164,7 +164,7 @@ def _entrada(ctx: Ctx) -> None:
                 st.error("El costo debe ser en pesos sin decimales.")
                 return
             unidades = int(cant) * (upp if modo.startswith("Paquetes") else 1)
-            if ejecutar(lambda: registrar_entrada(ctx.store, p["sku"], unidades, costo, nota) or True,
+            if ejecutar(lambda: registrar_entrada(ctx.store, p["sku"], unidades, costo, nota, rol=ctx.rol) or True,
                         f"Entraron {unidades} unidades"):
                 st.rerun()
 
@@ -180,7 +180,7 @@ def _ajuste(ctx: Ctx) -> None:
         contado = st.number_input("¿Cuántas hay en realidad?", min_value=0, max_value=100000, value=int(max(hay, 0)))
         motivo = st.text_input("Motivo", placeholder="Ej.: botella rota al descargar")
         if st.form_submit_button("Guardar ajuste", type="primary"):
-            dif = ejecutar(lambda: ajustar_stock(ctx.store, p["sku"], int(contado), motivo))
+            dif = ejecutar(lambda: ajustar_stock(ctx.store, p["sku"], int(contado), motivo, rol=ctx.rol))
             if dif is not None:
                 st.toast(f"Ajuste guardado ({dif:+d} unidades)")
                 st.rerun()
@@ -233,7 +233,7 @@ def _nuevo(ctx: Ctx) -> None:
     datos = _form_producto("nuevo")
     stock_inicial = st.number_input("Stock inicial (unidades)", min_value=0, max_value=100000, value=0)
     if datos is not None and st.button("Crear producto", type="primary"):
-        sku = ejecutar(lambda: crear_producto(ctx.store, ProductoNuevo(**datos, stock_inicial=int(stock_inicial))))
+        sku = ejecutar(lambda: crear_producto(ctx.store, ProductoNuevo(**datos, stock_inicial=int(stock_inicial)), rol=ctx.rol))
         if sku:
             st.success(f"Producto creado con código {sku}.")
             for k in list(st.session_state):
@@ -249,7 +249,7 @@ def _editar(ctx: Ctx) -> None:
     activo = st.toggle("Producto activo (se puede vender)", value=int(p["activo"]) == 1, key=f"act_{p['sku']}")
     if datos is not None and st.button("Guardar cambios", type="primary"):
         datos["activo"] = 1 if activo else 0
-        if ejecutar(lambda: editar_producto(ctx.store, p["sku"], datos) or True, "Producto actualizado"):
+        if ejecutar(lambda: editar_producto(ctx.store, p["sku"], datos, rol=ctx.rol) or True, "Producto actualizado"):
             st.rerun()
 
 
@@ -277,6 +277,6 @@ def _carga(ctx: Ctx) -> None:
     if filas:
         st.dataframe(pd.DataFrame(filas).head(50), hide_index=True, width="stretch")
         if st.button(f"Cargar {len(filas)} productos", type="primary"):
-            skus = ejecutar(lambda: crear_productos_lote(ctx.store, [ProductoNuevo(**f) for f in filas]))
+            skus = ejecutar(lambda: crear_productos_lote(ctx.store, [ProductoNuevo(**f) for f in filas], rol=ctx.rol))
             if skus:
                 st.success(f"Se cargaron {len(skus)} productos.")

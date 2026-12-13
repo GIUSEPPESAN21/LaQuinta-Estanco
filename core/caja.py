@@ -7,6 +7,7 @@ from datetime import date, datetime
 import pandas as pd
 
 from core import schema
+from core.permisos import CUADRE_CAJA, requerir
 from core.storage import Store
 from core.textos import limpiar
 from core.timeutil import now_utc, to_iso_utc
@@ -54,7 +55,10 @@ def cerrar_caja(
     efectivo_contado: int,
     nota: str = "",
     ahora: datetime | None = None,
+    *,
+    rol: str,
 ) -> dict:
+    requerir(rol, CUADRE_CAJA)
     ahora = ahora or now_utc()
     for nombre, v in {"base_inicial": base_inicial, "efectivo_contado": efectivo_contado}.items():
         if isinstance(v, bool) or not isinstance(v, int) or v < 0:
