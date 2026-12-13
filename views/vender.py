@@ -137,10 +137,11 @@ def _tarjeta(p, disponible: int, clave: str) -> None:
         lineas.append(f":{color}[hay {disponible}]")
         st.markdown("  \n".join(lineas))
         if upp > 1:
-            b1, b2 = st.columns(2, gap="small")
-            b1.button("+1", key=f"u_{clave}", on_click=_agregar, args=(p["sku"], "unidad"),
+            # Fila horizontal (no columnas) para que en celular los dos botones sigan lado a lado.
+            fila = st.container(horizontal=True, gap="small", wrap=False)
+            fila.button("+1", key=f"u_{clave}", on_click=_agregar, args=(p["sku"], "unidad"),
                       disabled=disponible <= 0, width="stretch", help="Agregar 1 unidad")
-            b2.button(f"×{upp}", key=f"p_{clave}", on_click=_agregar, args=(p["sku"], "paquete"),
+            fila.button(f"×{upp}", key=f"p_{clave}", on_click=_agregar, args=(p["sku"], "paquete"),
                       disabled=disponible < upp, width="stretch", type="primary",
                       help=f"Agregar el paquete completo de {upp}")
         else:
@@ -227,13 +228,13 @@ def _cuenta(ctx: Ctx, activos) -> None:
     for k, linea in enumerate(lineas):
         unidad = f"paq. ×{linea.unidades // linea.cantidad}" if linea.modo == "paquete" else "und."
         st.markdown(f"**{linea.nombre}**  \n{linea.cantidad} {unidad} × {cop(linea.precio_unitario)}")
-        b1, b2, b3, tot = st.columns([1, 1, 1, 2.4], gap="small", vertical_alignment="center")
-        tot.markdown(f"<div style='text-align:right;font-weight:700'>{cop(linea.total_linea)}</div>",
-                     unsafe_allow_html=True)
-        b1.button("", icon=":material/remove:", key=f"menos_{k}", on_click=_cambiar, args=(k, -1),
-                  disabled=linea.cantidad <= 1, help="Una menos")
-        b2.button("", icon=":material/add:", key=f"mas_{k}", on_click=_cambiar, args=(k, 1), help="Una más")
-        b3.button("", icon=":material/delete:", key=f"del_{k}", on_click=_quitar, args=(k,), help="Quitar")
+        # Fila horizontal: en celular los botones − + y quitar no se apilan uno debajo del otro.
+        fila = st.container(horizontal=True, gap="small", wrap=False, vertical_alignment="center")
+        fila.button("", icon=":material/remove:", key=f"menos_{k}", on_click=_cambiar, args=(k, -1),
+                    disabled=linea.cantidad <= 1, help="Una menos")
+        fila.button("", icon=":material/add:", key=f"mas_{k}", on_click=_cambiar, args=(k, 1), help="Una más")
+        fila.button("", icon=":material/delete:", key=f"del_{k}", on_click=_quitar, args=(k,), help="Quitar")
+        fila.markdown(f"**{cop(linea.total_linea)}**", width="stretch", text_alignment="right")
 
     faltan = faltantes(lineas, stock(ctx))
     for nombre, pide, hay in faltan.values():
