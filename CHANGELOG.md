@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.6.0 · 2026-12-13 · caja completa
+- Salidas de efectivo en Cuadre de caja, solo administrador (pago a proveedor, compra para el local, domicilio, retiro del dueño,
+  otro con detalle). Se restan del efectivo esperado y quedan en el cierre (columna «Salidas»).
+- Con la caja del día cerrada ya no se pueden anular ventas de ese día ni registrar o borrar salidas, para que
+  un cuadre firmado no cambie después.
+- La base de datos gana la hoja `salidas_caja` y la columna `salidas_efectivo` en los cierres; las bases
+  anteriores abren igual.
+
 ## 0.5.0 · 2026-12-13 · puesta en marcha con datos reales
 - Carga masiva que actualiza: descarga «mis productos actuales», se corrigen precios, costos y conteo en Excel
   y al subirla los productos existentes se actualizan (por código o por nombre + presentación) y los nuevos se

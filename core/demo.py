@@ -213,7 +213,8 @@ def empezar_en_limpio(store: Store, conservar_productos: bool = True) -> None:
     with store.transaction("Empieza con datos reales") as tx:
         cfg0 = tx.tabla(schema.CONFIG)
         era_demo = bool(((cfg0["clave"] == "demo.activo") & (cfg0["valor"] == "si")).any())
-        for nombre in (schema.MOVIMIENTOS, schema.VENTAS, schema.VENTA_ITEMS, schema.CIERRES_CAJA):
+        for nombre in (schema.MOVIMIENTOS, schema.VENTAS, schema.VENTA_ITEMS, schema.CIERRES_CAJA,
+                       schema.SALIDAS_CAJA):
             tx.reemplazar(nombre, pd.DataFrame(columns=schema.columnas(nombre)))
         cfg = tx.tabla(schema.CONFIG)
         cfg = cfg[cfg["clave"] != "demo.activo"]

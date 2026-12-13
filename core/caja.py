@@ -8,9 +8,9 @@ import pandas as pd
 
 from core import schema
 from core.permisos import CUADRE_CAJA, requerir
-from core.storage import Store
+from core.storage import Store, Transaccion
 from core.textos import limpiar
-from core.timeutil import now_utc, to_iso_utc
+from core.timeutil import BOGOTA, local_date, now_utc, to_iso_utc
 
 
 class CajaError(ValueError):
@@ -24,6 +24,7 @@ class ResumenDia:
     total: int
     por_medio: dict[str, int]
     anuladas: int
+    salidas: int = 0
 
     @property
     def efectivo(self) -> int:
@@ -33,9 +34,14 @@ class ResumenDia:
     def otros_medios(self) -> int:
         return self.total - self.efectivo
 
+    def esperado(self, base_inicial: int) -> int:
+        """Lo que debe haber en el cajón: base + ventas en efectivo − salidas."""
+        return base_inicial + self.efectivo - self.salidas
 
-def resumen_dia(ventas: pd.DataFrame, dia: date) -> ResumenDia:
+
+def resumen_dia(ventas: pd.DataFrame, dia: date, salidas: pd.DataFrame | None = None) -> ResumenDia:
     f = dia.isoformat()
+    total_salidas = 0 if salidas is None else int(salidas.loc[salidas["fecha_local"] == f, "valor"].sum())
     del_dia = ventas[ventas["fecha_local"] == f]
     activas = del_dia[del_dia["estado"] == "activa"]
     por_medio = {m: int(activas.loc[activas["medio_pago"] == m, "total"].sum()) for m in schema.MEDIOS_PAGO}
@@ -45,6 +51,7 @@ def resumen_dia(ventas: pd.DataFrame, dia: date) -> ResumenDia:
         total=int(activas["total"].sum()),
         por_medio=por_medio,
         anuladas=int((del_dia["estado"] == "anulada").sum()),
+        salidas=total_salidas,
     )
 
 
@@ -64,11 +71,9 @@ def cerrar_caja(
         if isinstance(v, bool) or not isinstance(v, int) or v < 0:
             raise CajaError(f"{nombre} debe ser un entero en pesos, cero o mayor.")
     with store.transaction(f"Cierre de caja {dia.isoformat()}") as tx:
-        cierres = tx.tabla(schema.CIERRES_CAJA)
-        if (cierres["fecha_local"] == dia.isoformat()).any():
-            raise CajaError(f"La caja del {dia.isoformat()} ya se cerró.")
-        r = resumen_dia(tx.tabla(schema.VENTAS), dia)
-        esperado = base_inicial + r.efectivo
+        _exigir_abierta(tx, dia.isoformat())
+        r = resumen_dia(tx.tabla(schema.VENTAS), dia, tx.tabla(schema.SALIDAS_CAJA))
+        esperado = r.esperado(base_inicial)
         fila = {
             "id": tx.siguiente_id(schema.CIERRES_CAJA),
             "fecha_local": r.fecha_local,
@@ -81,6 +86,57 @@ def cerrar_caja(
             "ventas_otros_medios": r.otros_medios,
             "num_ventas": r.num_ventas,
             "nota": limpiar(nota),
+            "salidas_efectivo": r.salidas,
         }
         tx.agregar(schema.CIERRES_CAJA, [fila])
     return fila
+
+
+def caja_cerrada(cierres: pd.DataFrame, fecha_local: str) -> bool:
+    return bool((cierres["fecha_local"] == fecha_local).any())
+
+
+def _exigir_abierta(tx: Transaccion, fecha_local: str) -> None:
+    if caja_cerrada(tx.tabla(schema.CIERRES_CAJA), fecha_local):
+        raise CajaError(f"La caja del {fecha_local} ya se cerró.")
+
+
+# ------------------------------------------------------------- salidas
+def registrar_salida(store: Store, valor: int, concepto: str, nota: str = "",
+                     ahora: datetime | None = None, *, rol: str) -> dict:
+    """Plata que sale del cajón (proveedor, hielo, retiro). Solo en el día de hoy y con la caja abierta."""
+    requerir(rol, CUADRE_CAJA)
+    ahora = ahora or now_utc()
+    if isinstance(valor, bool) or not isinstance(valor, int) or valor <= 0:
+        raise CajaError("El valor de la salida debe ser un entero en pesos mayor que cero.")
+    if concepto not in schema.CONCEPTOS_SALIDA:
+        raise CajaError(f"Concepto no válido: {concepto}")
+    nota = limpiar(nota)
+    if concepto == "Otro" and not nota:
+        raise CajaError("Escriba en qué se gastó.")
+    hoy = local_date(ahora).isoformat()
+    with store.transaction(f"Salida de caja {valor}") as tx:
+        _exigir_abierta(tx, hoy)
+        fila = {
+            "id": tx.siguiente_id(schema.SALIDAS_CAJA),
+            "fecha_utc": to_iso_utc(ahora),
+            "fecha_local": hoy,
+            "hora_local": ahora.astimezone(BOGOTA).strftime("%H:%M"),
+            "concepto": concepto,
+            "valor": valor,
+            "nota": nota,
+        }
+        tx.agregar(schema.SALIDAS_CAJA, [fila])
+    return fila
+
+
+def borrar_salida(store: Store, salida_id: int, *, rol: str) -> None:
+    """Corrige una salida mal escrita, mientras la caja de ese día siga abierta."""
+    requerir(rol, CUADRE_CAJA)
+    with store.transaction(f"Borra salida {salida_id}") as tx:
+        salidas = tx.tabla(schema.SALIDAS_CAJA)
+        fila = salidas[salidas["id"] == salida_id]
+        if fila.empty:
+            raise CajaError(f"No existe la salida {salida_id}.")
+        _exigir_abierta(tx, str(fila.iloc[0]["fecha_local"]))
+        tx.reemplazar(schema.SALIDAS_CAJA, salidas[salidas["id"] != salida_id])

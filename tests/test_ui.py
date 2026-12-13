@@ -182,3 +182,17 @@ def test_vendedor_no_registra_codigos_y_stock_cero_no_cobra():
     assert not at.exception, at.exception
     assert any("No hay stock suficiente" in e.value for e in at.error)
     assert next(b for b in at.button if b.label.startswith("Cobrar")).disabled
+
+
+def test_salida_de_caja_desde_la_interfaz():
+    at = AppTest.from_string(_PLANTILLA.format(modulo="caja").replace("en_la_nube=False)",
+                                                                     "en_la_nube=False, rol='admin')"),
+                             default_timeout=90)
+    at.run()
+    valor = next(t for t in at.text_input if t.label == "Valor")
+    valor.input("45000")
+    next(b for b in at.button if b.label == "Registrar salida").click().run()
+    assert not at.exception, at.exception
+    s = at.session_state["store"]
+    assert s.tabla("salidas_caja")["valor"].tolist() == [45000]
+    assert any("Salidas de efectivo" == m.label and "45.000" in m.value for m in at.metric)

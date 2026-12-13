@@ -219,6 +219,12 @@ def anular_venta(store: Store, venta_id: int, motivo: str, ahora: datetime | Non
             raise VentaError(f"No existe la venta V-{venta_id}.")
         if ventas.at[idx[0], "estado"] == "anulada":
             raise VentaError(f"La venta V-{venta_id} ya estaba anulada.")
+        dia = str(ventas.at[idx[0], "fecha_local"])
+        cierres = tx.tabla(schema.CIERRES_CAJA)
+        if (cierres["fecha_local"] == dia).any():
+            # Anularla cambiaría un cuadre ya firmado: la devolución se registra hoy como salida de caja.
+            raise VentaError(f"La caja del {dia} ya se cerró. Si devolvió la plata, regístrela como salida de "
+                             "caja de hoy y haga un ajuste de inventario por las unidades.")
         ventas.at[idx[0], "estado"] = "anulada"
         ventas.at[idx[0], "motivo_anulacion"] = motivo
         tx.reemplazar(schema.VENTAS, ventas)
