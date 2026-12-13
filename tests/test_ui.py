@@ -165,7 +165,6 @@ def test_inicio_avisa_precios_de_ejemplo():
     assert any("precios y costos del catálogo todavía son los de ejemplo" in w.value for w in at.warning)
 
 
-
 def test_vendedor_no_registra_codigos_y_stock_cero_no_cobra():
     at = _vista("vender")  # perfil vendedor
     at.text_input(key="buscar_producto").input("7702049000016").run()
@@ -196,3 +195,22 @@ def test_salida_de_caja_desde_la_interfaz():
     s = at.session_state["store"]
     assert s.tabla("salidas_caja")["valor"].tolist() == [45000]
     assert any("Salidas de efectivo" == m.label and "45.000" in m.value for m in at.metric)
+
+
+def test_entrada_de_varios_productos_desde_la_interfaz():
+    at = AppTest.from_string(_PLANTILLA.format(modulo="inventario").replace(
+        "en_la_nube=False)", "en_la_nube=False, rol='admin')"), default_timeout=90)
+    at.run()
+    for k in (0, 1):
+        caja = at.selectbox(key="sel_entrada")
+        caja.select(caja.options[k]).run()
+        assert not at.exception, at.exception
+        next(b for b in at.button if b.label == "Agregar a la factura").click().run()
+        assert not at.exception, at.exception
+    assert len(at.session_state["entrada_lineas"]) == 2
+    s = at.session_state["store"]
+    antes = len(s.tabla("movimientos"))
+    next(b for b in at.button if b.label.startswith("Guardar entrada de 2")).click().run()
+    assert not at.exception, at.exception
+    assert len(s.tabla("movimientos")) == antes + 2
+    assert at.session_state["entrada_lineas"] == []

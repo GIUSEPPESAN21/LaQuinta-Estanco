@@ -351,6 +351,13 @@ def _fijar_stock(tx: Transaccion, sku: str, contado: int, ahora: datetime) -> bo
 
 
 # ------------------------------------------------------------ movimientos
+@dataclass(frozen=True)
+class LineaEntrada:
+    sku: str
+    unidades: int
+    costo_unitario: int
+
+
 def registrar_entrada(
     store: Store,
     sku: str,
@@ -362,23 +369,51 @@ def registrar_entrada(
     rol: str,
 ) -> None:
     """Entrada de mercancía (compra al proveedor). Actualiza el costo promedio ponderado."""
+    registrar_entradas(store, [LineaEntrada(sku, unidades, costo_unitario)], nota, ahora, rol=rol)
+
+
+def registrar_entradas(
+    store: Store,
+    lineas: list[LineaEntrada],
+    nota: str = "",
+    ahora: datetime | None = None,
+    *,
+    rol: str,
+) -> int:
+    """Una factura del proveedor con varios productos, en UNA transacción: entra todo o nada.
+
+    Cada línea actualiza el costo promedio ponderado de su producto. Devuelve las unidades que entraron.
+    """
     requerir(rol, GESTIONAR_INVENTARIO)
     ahora = ahora or now_utc()
-    _validar_enteros(unidades=unidades, costo_unitario=costo_unitario)
-    if unidades == 0:
-        raise InventarioError("La cantidad de la entrada debe ser mayor que cero.")
-    with store.transaction(f"Entrada de mercancía {sku} +{unidades}") as tx:
-        productos = tx.tabla(schema.PRODUCTOS)
-        prod = _producto(productos, sku)
-        stock = stock_por_sku(tx.tabla(schema.MOVIMIENTOS)).get(sku, 0)
-        costo_prev = int(prod["costo"])
-        total_unidades = max(stock, 0) + unidades
-        nuevo_costo = round_half_up_pesos(
-            (max(stock, 0) * costo_prev + unidades * costo_unitario) / total_unidades
-        ) if total_unidades else costo_unitario
-        productos.loc[productos["sku"] == sku, "costo"] = nuevo_costo
-        tx.reemplazar(schema.PRODUCTOS, productos)
-        tx.agregar(schema.MOVIMIENTOS, [_mov(tx, sku, "entrada", unidades, costo_unitario, "", nota, ahora)])
+    if not lineas:
+        raise InventarioError("La entrada no tiene productos.")
+    for k, linea in enumerate(lineas, start=1):
+        try:
+            _validar_enteros(unidades=linea.unidades, costo_unitario=linea.costo_unitario)
+        except InventarioError as exc:
+            raise InventarioError(f"Línea {k}: {exc}") from exc
+        if linea.unidades == 0:
+            raise InventarioError(f"Línea {k}: la cantidad debe ser mayor que cero.")
+    nota = limpiar(nota)
+    titulo = (f"Entrada de mercancía {lineas[0].sku} +{lineas[0].unidades}" if len(lineas) == 1
+              else f"Entrada de mercancía: {len(lineas)} productos")
+    with store.transaction(titulo) as tx:
+        for k, linea in enumerate(lineas, start=1):
+            productos = tx.tabla(schema.PRODUCTOS)
+            try:
+                prod = _producto(productos, linea.sku)
+            except InventarioError as exc:
+                raise InventarioError(f"Línea {k}: {exc}") from exc
+            stock = max(stock_por_sku(tx.tabla(schema.MOVIMIENTOS)).get(linea.sku, 0), 0)
+            total = stock + linea.unidades
+            nuevo_costo = round_half_up_pesos((stock * int(prod["costo"]) + linea.unidades * linea.costo_unitario)
+                                              / total)
+            productos.loc[productos["sku"] == linea.sku, "costo"] = nuevo_costo
+            tx.reemplazar(schema.PRODUCTOS, productos)
+            tx.agregar(schema.MOVIMIENTOS,
+                       [_mov(tx, linea.sku, "entrada", linea.unidades, linea.costo_unitario, "", nota, ahora)])
+    return sum(linea.unidades for linea in lineas)
 
 
 def ajustar_stock(

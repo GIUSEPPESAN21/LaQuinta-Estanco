@@ -8,6 +8,7 @@ import streamlit as st
 
 from core import catalogo, schema
 from core.inventario import (
+    LineaEntrada,
     ProductoNuevo,
     ajustar_stock,
     asignar_codigo,
@@ -15,7 +16,7 @@ from core.inventario import (
     crear_producto,
     editar_producto,
     etiqueta,
-    registrar_entrada,
+    registrar_entradas,
 )
 from core.money import DineroInvalidoError, parse_pesos
 from views.contexto import Ctx, con_pesos, cop, ejecutar, inventario, pedido, stock
@@ -146,30 +147,71 @@ def _pedido(ctx: Ctx) -> None:
                        icon=":material/download:")
 
 
+_LINEAS = "entrada_lineas"
+
+
 def _entrada(ctx: Ctx) -> None:
-    st.caption("Registre lo que llega del proveedor. El costo promedio se actualiza solo.")
-    p = _selector(ctx, "sel_entrada")
-    if p is None:
+    st.caption("Registre la factura del proveedor: agregue cada producto (puede pasarlo por el lector en la "
+               "casilla de búsqueda) y al final guarde todo junto. El costo promedio se actualiza solo.")
+    productos = ctx.store.tabla(schema.PRODUCTOS)
+    activos = productos[productos["activo"] == 1]
+    por_sku = activos.set_index("sku")
+    opciones = {
+        f"{etiqueta(r['nombre'], r['presentacion'])}"
+        + (f" · {r['codigo_barras']}" if str(r["codigo_barras"]).strip() else ""): r["sku"]
+        for _, r in activos.iterrows()
+    }
+    lineas: list[dict] = st.session_state.setdefault(_LINEAS, [])
+
+    elegido = st.selectbox("Producto", list(opciones), index=None, key="sel_entrada",
+                           placeholder="Escriba el nombre o pase el código por el lector…")
+    if elegido:
+        p = por_sku.loc[opciones[elegido]]
+        upp = int(p["unidades_paquete"])
+        st.caption(f"Hay {stock(ctx).get(opciones[elegido], 0)} unidades · costo actual {cop(int(p['costo']))} "
+                   "por unidad")
+        with st.form("form_linea_entrada", clear_on_submit=True):
+            c1, c2, c3 = st.columns([1.3, 1, 1.3])
+            modo = c1.radio("Llega por", ["Unidades", f"Paquetes de {upp}"] if upp > 1 else ["Unidades"],
+                            horizontal=True)
+            cant = c2.number_input("Cantidad", min_value=1, max_value=10000, value=1, step=1)
+            costo_txt = c3.text_input("Costo por unidad (factura)", value=str(int(p["costo"])))
+            if st.form_submit_button("Agregar a la factura", icon=":material/add:"):
+                try:
+                    costo = parse_pesos(costo_txt)
+                except DineroInvalidoError:
+                    st.error("El costo debe ser en pesos sin decimales.")
+                else:
+                    unidades = int(cant) * (upp if modo.startswith("Paquetes") else 1)
+                    lineas.append({"sku": opciones[elegido], "unidades": unidades, "costo_unitario": costo})
+                    st.session_state.pop("sel_entrada", None)
+                    st.rerun()
+
+    if not lineas:
         return
-    upp = int(p["unidades_paquete"])
-    hay = stock(ctx).get(p["sku"], 0)
-    st.caption(f"Hay {hay} unidades · costo actual {cop(p['costo'])} por unidad")
-    with st.form("form_entrada", clear_on_submit=True):
-        c1, c2 = st.columns(2)
-        modo = c1.radio("Llega por", ["Unidades", f"Paquetes de {upp}"] if upp > 1 else ["Unidades"], horizontal=True)
-        cant = c2.number_input("Cantidad", min_value=1, max_value=10000, value=1, step=1)
-        costo_txt = st.text_input("Costo por unidad (según la factura del proveedor)", value=str(int(p["costo"])))
-        nota = st.text_input("Proveedor o número de factura (opcional)")
-        if st.form_submit_button("Registrar entrada", type="primary"):
-            try:
-                costo = parse_pesos(costo_txt)
-            except DineroInvalidoError:
-                st.error("El costo debe ser en pesos sin decimales.")
-                return
-            unidades = int(cant) * (upp if modo.startswith("Paquetes") else 1)
-            if ejecutar(lambda: registrar_entrada(ctx.store, p["sku"], unidades, costo, nota, rol=ctx.rol) or True,
-                        f"Entraron {unidades} unidades"):
-                st.rerun()
+    vista = [{"Producto": etiqueta(por_sku.at[x["sku"], "nombre"], por_sku.at[x["sku"], "presentacion"])
+              if x["sku"] in por_sku.index else x["sku"],
+              "Unidades": x["unidades"], "Costo unidad": cop(x["costo_unitario"]),
+              "Total": cop(x["unidades"] * x["costo_unitario"])} for x in lineas]
+    st.dataframe(vista, hide_index=True, width="stretch")
+    total = sum(x["unidades"] * x["costo_unitario"] for x in lineas)
+    st.markdown(f"**{len(lineas)}** productos · **{sum(x['unidades'] for x in lineas)}** unidades · "
+                f"total de la factura **{cop(total)}**")
+    nota = st.text_input("Proveedor o número de factura (opcional)", key="nota_entrada")
+    c1, c2, c3 = st.columns([2, 1, 1])
+    if c1.button(f"Guardar entrada de {len(lineas)} productos", type="primary", width="stretch"):
+        n = ejecutar(lambda: registrar_entradas(ctx.store, [LineaEntrada(**x) for x in lineas], nota,
+                                                       rol=ctx.rol))
+        if n:
+            st.session_state[_LINEAS] = []
+            st.toast(f"Entraron {n} unidades")
+            st.rerun()
+    if c2.button("Quitar el último", width="stretch"):
+        lineas.pop()
+        st.rerun()
+    if c3.button("Vaciar", width="stretch"):
+        st.session_state[_LINEAS] = []
+        st.rerun()
 
 
 def _ajuste(ctx: Ctx) -> None:

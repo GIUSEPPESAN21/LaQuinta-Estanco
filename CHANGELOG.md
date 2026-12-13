@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.7.0 · 2026-12-13 · entrada de mercancía por factura
+- Entrada de mercancía con varios productos: se arma la factura del proveedor línea por línea (unidades o
+  paquetes, costo por unidad, búsqueda por nombre o código de barras) y se guarda toda junta, todo o nada.
+  Muestra el total de la factura y permite quitar la última línea o vaciar.
+
 ## 0.6.0 · 2026-12-13 · caja completa
 - Salidas de efectivo en Cuadre de caja, solo administrador (pago a proveedor, compra para el local, domicilio, retiro del dueño,
   otro con detalle). Se restan del efectivo esperado y quedan en el cierre (columna «Salidas»).
