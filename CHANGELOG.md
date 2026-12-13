@@ -4,7 +4,7 @@
 - Interfaz toda blanca: sin negro ni dorado. Barra lateral blanca, títulos y textos en gris oscuro muy legible y
   botones en azul (#1D4ED8); los secundarios con borde azul. La franja de cada pantalla es blanca con borde azul.
 - Celular más cómodo: letra base algo menor (15 px en pantallas pequeñas), menos márgenes, indicadores de dos en dos
-  y tarjetas de Vender de dos por fila con sus botones lado a lado. Las pantallas quedan entre 30 % y 50 % más cortas.
+  y tarjetas de Vender de dos por fila con sus botones lado a lado. Las pantallas quedan entre una cuarta parte y la mitad más cortas.
 - Vender en celular: arriba aparece el total de la cuenta con un enlace «Ir a cobrar» que baja hasta la cuenta.
 - Computador: se mantiene el mismo acomodo; solo cambian los colores.
 
