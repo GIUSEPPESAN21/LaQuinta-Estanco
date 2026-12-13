@@ -55,6 +55,10 @@ CSS = f"""
 [data-testid='stLayoutWrapper']:has(> [class*='st-key-tarjeta_']) {{
   flex: 1 1 210px !important; min-width: 210px; max-width: 360px;
 }}
+/* Filas de indicadores (fila_metricas): se reparten el ancho y bajan de renglón si no caben. */
+[class*='st-key-metricas_'] > [data-testid='stElementContainer'] {{
+  flex: 1 1 10rem !important; min-width: 10rem;
+}}
 .lq-cabecera {{
   background: #FFFFFF; color: {TEXTO}; border: 1px solid {BORDE}; border-left: 6px solid {AZUL};
   border-radius: 14px; padding: 1rem 1.4rem; margin: 0 0 1.2rem 0;
@@ -76,7 +80,8 @@ CSS = f"""
   [data-testid='stMainBlockContainer'] [data-testid='stVerticalBlock'] {{ gap: .7rem; }}
   [data-testid='stHeading'] h2 {{ font-size: 1.3rem; }}
   [data-testid='stHeading'] h3 {{ font-size: 1.12rem; }}
-  [data-testid='stMetricValue'] {{ font-size: 1.45rem; }}
+  [data-testid='stMetricValue'] {{ font-size: 1.4rem; }}
+  [class*='st-key-metricas_'] > [data-testid='stElementContainer'] {{ flex-basis: 8.5rem !important; min-width: 8.5rem; }}
   [data-testid='stMetricLabel'] p {{ font-size: .9rem; }}
   [data-testid='stBaseButton-primary'], [data-testid='stBaseButton-secondary'],
   [data-testid='stBaseButton-primaryFormSubmit'], [data-testid='stBaseButton-secondaryFormSubmit'] {{
@@ -98,6 +103,11 @@ CSS = f"""
 
 def estilos() -> None:
     st.html(CSS)
+
+
+def fila_metricas(clave: str):
+    """Fila de indicadores: en computador van todos en una fila; en celular se acomodan de a dos."""
+    return st.container(horizontal=True, gap="small", key=f"metricas_{clave}")
 
 
 def encabezado(titulo: str, subtitulo: str = "", etiqueta: str = "") -> None:

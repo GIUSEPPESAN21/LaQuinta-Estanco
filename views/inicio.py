@@ -9,7 +9,7 @@ from core import analisis, caja, demo, schema
 from core.inventario import CLAVE_PRECIOS_EJEMPLO
 from core.timeutil import hora_colombiana, local_date, now_utc
 from views.contexto import Ctx, con_pesos, cop, ejecutar, inventario, pedido
-from views.ui import encabezado
+from views.ui import encabezado, fila_metricas
 
 
 def render(ctx: Ctx) -> None:
@@ -39,7 +39,7 @@ def render(ctx: Ctx) -> None:
     v_ant, i_ant = analisis.filtrar(ventas, items, mismo_dia, mismo_dia)
     k_ant = analisis.kpis(v_ant, i_ant)
 
-    c1, c2, c3 = st.columns(3)
+    c1 = c2 = c3 = fila_metricas("hoy")
     c1.metric("Ventas de hoy", cop(k_hoy.ventas), delta=cop(k_hoy.ventas - k_ant.ventas), delta_arrow="auto",
               border=True)
     c2.metric("Cuántas ventas", k_hoy.num_ventas, delta=k_hoy.num_ventas - k_ant.num_ventas, border=True)
@@ -76,7 +76,7 @@ def render(ctx: Ctx) -> None:
         )
     with der:
         st.subheader("Alertas de inventario", anchor=False)
-        a1, a2 = st.columns(2)
+        a1 = a2 = fila_metricas("alertas")
         a1.metric("Agotados", len(agotados), border=True)
         a2.metric("Bajo el mínimo", len(bajos), border=True)
         if not agotados.empty:

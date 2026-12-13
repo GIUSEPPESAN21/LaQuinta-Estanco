@@ -9,7 +9,7 @@ import streamlit as st
 from core import analisis, ia, reporte_pdf, schema
 from core.timeutil import hora_colombiana, local_date, now_utc
 from views.contexto import Ctx, con_pesos, cop, pedido, secreto
-from views.ui import encabezado
+from views.ui import encabezado, fila_metricas
 
 _AZUL = "#1D4ED8"
 _CFG = {"displayModeBar": False}
@@ -70,7 +70,7 @@ def render(ctx: Ctx) -> None:
 
     r = ctx.store.memo(f"reporte_{desde}_{hasta}", calcular)
     k = r["k"]
-    c = st.columns([1.35, 1.35, 1, 1])
+    c = [fila_metricas("reportes")] * 4
     c[0].metric("Ventas", cop(k.ventas), delta=f"{k.num_ventas} ventas · {k.unidades} unidades", delta_color="off",
                 delta_arrow="off", border=True)
     c[1].metric("Utilidad bruta", cop(k.utilidad_bruta), delta=f"margen {k.margen}", delta_color="off",

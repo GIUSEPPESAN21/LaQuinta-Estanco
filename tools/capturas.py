@@ -18,7 +18,8 @@ from pathlib import Path
 from playwright.sync_api import Page, sync_playwright
 from playwright.sync_api import TimeoutError as PWTimeout
 
-PANTALLAS = ["hoy", "vender", "inventario", "caja", "reportes"]
+PANTALLAS = {"hoy": "Hoy", "vender": "Vender", "inventario": "Inventario", "caja": "Cuadre de caja",
+             "reportes": "Reportes e IA"}
 EQUIPOS = {
     "celular": {"viewport": {"width": 390, "height": 844}, "device_scale_factor": 2, "is_mobile": True,
                 "has_touch": True},
@@ -45,8 +46,37 @@ def _entrar(page: Page, url: str) -> dict[str, float]:
     t1 = time.perf_counter()
     page.get_by_role("button", name="Entrar").click()
     page.locator("[data-testid='stMain'] .lq-cabecera").first.wait_for(timeout=90_000)
+    t_dentro = time.perf_counter() - t1
     _esperar_quieto(page)
-    return {"abrir_hasta_clave": round(t_login, 2), "entrar_hasta_pantalla": round(time.perf_counter() - t1, 2)}
+    return {"abrir_hasta_clave": round(t_login, 2), "entrar_hasta_pantalla": round(t_dentro, 2)}
+
+
+def _ir_a(page: Page, titulo: str, celular: bool) -> float:
+    """Abre una pantalla desde el menú lateral, como lo haría una persona."""
+    if celular:
+        page.locator("[data-testid='stExpandSidebarButton'], [data-testid='stSidebarCollapsedControl'] button").first.click()
+    t0 = time.perf_counter()
+    page.locator("[data-testid='stSidebarNav'] a", has_text=titulo).first.click()
+    page.locator("[data-testid='stMain'] .lq-cabecera h1", has_text=titulo).first.wait_for(timeout=60_000)
+    t = time.perf_counter() - t0
+    _esperar_quieto(page)
+    if celular:
+        cerrar = page.locator("[data-testid='stSidebarCollapseButton'] button")
+        if cerrar.count() and cerrar.first.is_visible():
+            cerrar.first.click()
+            page.wait_for_timeout(500)
+    return round(t, 2)
+
+
+def _foto(page: Page, ruta: Path, ancho: int) -> None:
+    """Captura de toda la pantalla: Streamlit desplaza por dentro, así que se agranda la ventana."""
+    alto = page.evaluate(
+        "() => Math.max(...[...document.querySelectorAll(\"[data-testid='stMain'], [data-testid='stMainBlockContainer']\")]"
+        ".map(e => e.scrollHeight), window.innerHeight)"
+    )
+    page.set_viewport_size({"width": ancho, "height": min(int(alto) + 40, 5000)})
+    page.wait_for_timeout(700)
+    page.screenshot(path=str(ruta))
 
 
 def capturar(base: str, salida: Path) -> dict:
@@ -55,30 +85,32 @@ def capturar(base: str, salida: Path) -> dict:
     with sync_playwright() as pw:
         navegador = pw.chromium.launch()
         for equipo, opciones in EQUIPOS.items():
-            tiempos[equipo] = {}
-            for pantalla in PANTALLAS:
-                ctx = navegador.new_context(locale="es-CO", timezone_id="America/Bogota", **opciones)
-                page = ctx.new_page()
-                if pantalla == "hoy":
-                    page.goto(base, wait_until="domcontentloaded")
-                    page.get_by_label("Clave").wait_for(timeout=90_000)
-                    _esperar_quieto(page)
-                    page.screenshot(path=str(salida / f"{equipo}-0-clave.png"), full_page=True)
-                t = _entrar(page, f"{base.rstrip('/')}/{pantalla}")
+            celular = equipo == "celular"
+            ancho, alto = opciones["viewport"]["width"], opciones["viewport"]["height"]
+            ctx = navegador.new_context(locale="es-CO", timezone_id="America/Bogota", **opciones)
+            page = ctx.new_page()
+            page.goto(base, wait_until="domcontentloaded")
+            page.get_by_label("Clave").wait_for(timeout=90_000)
+            _esperar_quieto(page)
+            page.screenshot(path=str(salida / f"{equipo}-0-clave.png"))
+            t = _entrar(page, base)
+            tiempos[equipo] = {"entrada": t}
+            for pantalla, titulo in PANTALLAS.items():
+                page.set_viewport_size({"width": ancho, "height": alto})
+                tp = {"abrir_pantalla": _ir_a(page, titulo, celular)}
                 if pantalla == "vender":
                     # Agrega un producto con existencias para ver la cuenta con sus botones.
                     try:
-                        boton = page.get_by_role("button", name="+1", disabled=False).first
                         t2 = time.perf_counter()
-                        boton.click(timeout=15_000)
+                        page.get_by_role("button", name="+1", disabled=False).first.click(timeout=15_000)
                         page.get_by_role("button", name="Cobrar").first.wait_for(timeout=60_000)
+                        tp["agregar_producto"] = round(time.perf_counter() - t2, 2)
                         _esperar_quieto(page)
-                        t["agregar_producto"] = round(time.perf_counter() - t2, 2)
                     except PWTimeout:
-                        t["agregar_producto"] = None
-                tiempos[equipo][pantalla] = t
-                page.screenshot(path=str(salida / f"{equipo}-{pantalla}.png"), full_page=True)
-                ctx.close()
+                        tp["agregar_producto"] = None
+                tiempos[equipo][pantalla] = tp
+                _foto(page, salida / f"{equipo}-{pantalla}.png", ancho)
+            ctx.close()
         navegador.close()
     (salida / "tiempos.json").write_text(json.dumps(tiempos, indent=2, ensure_ascii=False), encoding="utf-8")
     return tiempos
