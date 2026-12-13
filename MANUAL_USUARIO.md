@@ -21,7 +21,8 @@ quitar un usuario, escriba a SAVA.
 ## Inventario
 - **Existencias**: qué hay, qué está bajo el mínimo y qué está agotado. Se descarga en Excel.
 - **Qué pedir**: cantidad sugerida según lo que se vende y el mínimo de cada producto.
-- **Entrada de mercancía**: registre lo que llega (por unidad o por paquete) con el costo de la factura.
+- **Entrada de mercancía**: agregue cada producto de la factura del proveedor (por unidad o por paquete, con su
+  costo; puede buscarlo pasando el código por el lector) y guarde todo junto. Si algo falla, no entra nada.
 - **Ajuste por conteo**: cuando el conteo no coincide (botella rota, merma), con el motivo.
 - **Nuevo / Editar producto**.
 - **Códigos de barras**: elija el producto y páselo por el lector para guardar su código real.
