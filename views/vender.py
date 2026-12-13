@@ -185,6 +185,7 @@ def _pantalla(ctx: Ctx) -> None:
             args=(activos,),
             icon=":material/barcode_scanner:",
         )
+        _resumen_cuenta(activos)
         aviso = st.session_state.pop("aviso_escaner", None)
         if aviso:
             st.toast(aviso, icon=":material/check:")
@@ -207,6 +208,21 @@ def _pantalla(ctx: Ctx) -> None:
             _cuenta(ctx, activos)
 
 
+def _resumen_cuenta(activos) -> None:
+    """En celular la cuenta queda debajo de los productos: este aviso muestra el total y lleva hasta ella."""
+    carro = _carrito()
+    if not carro:
+        return
+    try:
+        subtotal = sum(linea.total_linea for linea in cotizar(activos, [ItemCarrito(**it) for it in carro]))
+    except VentaError:
+        return
+    unidades = sum(it["cantidad"] for it in carro)
+    with st.container(key="resumen_cuenta", horizontal=True, vertical_alignment="center"):
+        st.markdown(f"**Cuenta: {cop(subtotal)}** · {unidades} en la cuenta", width="stretch")
+        st.markdown("[Ir a cobrar ↓](#cuenta)", text_alignment="right")
+
+
 def render(ctx: Ctx) -> None:
     encabezado("Vender", "Escanee o toque un producto · unidad o paquete")
     _pantalla(ctx)
@@ -214,7 +230,7 @@ def render(ctx: Ctx) -> None:
 
 def _cuenta(ctx: Ctx, activos) -> None:
     carro = _carrito()
-    st.subheader("Cuenta", anchor=False)
+    st.subheader("Cuenta", anchor="cuenta")
     if not carro:
         st.info("Escanee un producto o toque **+1** (unidad) o **×6 / ×30** (paquete) en las tarjetas.", icon=":material/shopping_cart:")
         return

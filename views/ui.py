@@ -31,7 +31,7 @@ CSS = f"""
    No se oculta stHeader completo: ahí vive el botón para volver a abrir la barra lateral. */
 [data-testid='stToolbarActions'], [data-testid='stToolbarActionButton'], [data-testid='stMainMenu'],
 [data-testid='stAppDeployButton'], [data-testid='stDecoration'] {{ display: none !important; }}
-[data-testid='stHeader'] {{ background: #FFFFFF; }}
+[data-testid='stHeader'] {{ background: transparent; }}
 [data-testid='stMetric'] {{ background: #FFFFFF; }}
 [data-testid='stMetricLabel'] p {{ font-size: 1rem; color: {TEXTO_SUAVE}; font-weight: 600; }}
 [data-testid='stMarkdownContainer'] strong {{ color: #111827; }}
@@ -55,6 +55,8 @@ CSS = f"""
 [data-testid='stLayoutWrapper']:has(> [class*='st-key-tarjeta_']) {{
   flex: 1 1 210px !important; min-width: 210px; max-width: 360px;
 }}
+/* Resumen de la cuenta arriba de los productos: solo en celular, donde la cuenta queda abajo. */
+.st-key-resumen_cuenta {{ display: none; }}
 /* Filas de indicadores (fila_metricas): se reparten el ancho y bajan de renglón si no caben. */
 [class*='st-key-metricas_'] > [data-testid='stElementContainer'] {{
   flex: 1 1 10rem !important; min-width: 10rem;
@@ -92,6 +94,9 @@ CSS = f"""
   .lq-cabecera h1 {{ font-size: 1.4rem; }}
   .lq-cabecera .lq-sub {{ font-size: .88rem; }}
   .lq-cabecera .lq-chip {{ font-size: .8rem; padding: .15rem .6rem; }}
+  .st-key-resumen_cuenta {{
+    display: flex; background: {AZUL_SUAVE}; border: 1px solid #C7D5FB; border-radius: 12px; padding: .5rem .8rem;
+  }}
   /* Tarjetas de Vender: dos por fila, sin desbordar. */
   [data-testid='stLayoutWrapper']:has(> [class*='st-key-tarjeta_']) {{
     flex: 1 1 calc(50% - .5rem) !important; min-width: 0; max-width: none;
