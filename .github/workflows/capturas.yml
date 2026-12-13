@@ -1,11 +1,11 @@
 name: Capturas
 # Capturas de pantalla (celular y computador) y tiempos de carga de main y de la rama del PR,
-# con los datos de demostración. Se descargan desde la pestaña Actions → Artifacts.
+# con los datos de demostración. Quedan en Actions → Artifacts y en la rama claude/capturas.
 on:
   pull_request:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   capturas:
     runs-on: ubuntu-24.04
@@ -31,6 +31,7 @@ jobs:
             for i in $(seq 1 60); do curl -sf "http://localhost:$p/_stcore/health" && break; sleep 2; done
           done
       - run: python despues/tools/capturas.py http://localhost:8501 capturas/antes
+        continue-on-error: true
       - run: python despues/tools/capturas.py http://localhost:8502 capturas/despues
       - if: always()
         run: cp antes.log despues.log capturas/ 2>/dev/null || true
@@ -40,3 +41,13 @@ jobs:
           name: capturas
           path: capturas
           retention-days: 14
+      - name: Publicar las capturas en la rama claude/capturas
+        if: always()
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd capturas
+          git init -q -b claude/capturas
+          git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Capturas de ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:claude/capturas

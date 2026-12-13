@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import TimeoutError as PWTimeout
 
 PANTALLAS = ["hoy", "vender", "inventario", "caja", "reportes"]
 EQUIPOS = {
@@ -65,13 +66,16 @@ def capturar(base: str, salida: Path) -> dict:
                     page.screenshot(path=str(salida / f"{equipo}-0-clave.png"), full_page=True)
                 t = _entrar(page, f"{base.rstrip('/')}/{pantalla}")
                 if pantalla == "vender":
-                    # Agrega un producto para ver la cuenta con sus botones.
-                    boton = page.get_by_role("button", name="+1").first
-                    t2 = time.perf_counter()
-                    boton.click()
-                    page.get_by_text("Cobrar", exact=False).first.wait_for(timeout=60_000)
-                    _esperar_quieto(page)
-                    t["agregar_producto"] = round(time.perf_counter() - t2, 2)
+                    # Agrega un producto con existencias para ver la cuenta con sus botones.
+                    try:
+                        boton = page.get_by_role("button", name="+1", disabled=False).first
+                        t2 = time.perf_counter()
+                        boton.click(timeout=15_000)
+                        page.get_by_role("button", name="Cobrar").first.wait_for(timeout=60_000)
+                        _esperar_quieto(page)
+                        t["agregar_producto"] = round(time.perf_counter() - t2, 2)
+                    except PWTimeout:
+                        t["agregar_producto"] = None
                 tiempos[equipo][pantalla] = t
                 page.screenshot(path=str(salida / f"{equipo}-{pantalla}.png"), full_page=True)
                 ctx.close()
