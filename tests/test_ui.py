@@ -221,7 +221,7 @@ def test_admin_crea_y_desactiva_un_vendedor_desde_usuarios():
         "en_la_nube=False)", "en_la_nube=False, rol='admin', usuario='dueno')"), default_timeout=90)
     at.run()
     assert not at.exception, at.exception
-    assert any("Cree primero un usuario" in w.value for w in at.warning)
+    assert any("Cree primero su propio usuario" in w.value for w in at.warning)
     campos = {t.label: t for t in at.text_input}
     campos["Nombre de la persona"].input("Ana Gómez")
     campos["Usuario para entrar"].input("ana")
@@ -234,7 +234,28 @@ def test_admin_crea_y_desactiva_un_vendedor_desde_usuarios():
     next(b for b in at.button if b.label == "Desactivar").click().run()
     assert not at.exception, at.exception
     assert s.tabla("usuarios")["activo"].tolist() == [0]
-    assert not at.tabs  # el administrador no ve la bitácora
+    assert [t.label for t in at.tabs] == ["Usuarios", "Bitácora"]  # igual que el maestro
+
+
+def test_desde_la_clave_unica_se_crea_el_maestro():
+    at = AppTest.from_string(_PLANTILLA.format(modulo="usuarios").replace(
+        "en_la_nube=False)", "en_la_nube=False, rol='admin', usuario='admin')"), default_timeout=90)
+    at.run()
+    assert not at.exception, at.exception
+    perfil = next(r for r in at.radio if r.label == "Perfil")
+    assert perfil.options == ["Maestro SAVA", "Administrador", "Vendedor"]
+    assert perfil.value == "vendedor"
+    campos = {t.label: t for t in at.text_input}
+    campos["Nombre de la persona"].input("Joseph Sánchez")
+    campos["Usuario para entrar"].input("giuseppesan")
+    perfil.set_value("maestro")
+    next(v for k, v in campos.items() if k.startswith("Clave (mínimo")).input("clave-larga-1")
+    campos["Repita la clave"].input("clave-larga-1")
+    next(b for b in at.button if b.label == "Crear usuario").click().run()
+    assert not at.exception, at.exception
+    fila = at.session_state["store"].tabla("usuarios").iloc[0]
+    assert fila["usuario"] == "giuseppesan" and fila["rol"] == "maestro" and fila["creado_por"] == "admin"
+    assert not any("Cree primero" in w.value for w in at.warning)
 
 
 def test_maestro_de_los_secrets_entra_y_ve_usuarios():

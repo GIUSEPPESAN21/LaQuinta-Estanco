@@ -1,10 +1,10 @@
-"""Usuarios: el administrador crea a sus trabajadores; el maestro de SAVA además audita la bitácora."""
+"""Usuarios: el administrador o el maestro de SAVA crean los usuarios y revisan la bitácora."""
 from __future__ import annotations
 
 import streamlit as st
 
 from core import auth, schema, usuarios
-from core.permisos import ROLES_DEL_PROGRAMA, VER_BITACORA, nombre_rol, puede
+from core.permisos import ADMIN, MAESTRO, ROLES_DEL_PROGRAMA, VENDEDOR, VER_BITACORA, nombre_rol, puede
 from views.contexto import Ctx, ejecutar
 from views.ui import encabezado
 
@@ -24,7 +24,7 @@ def render(ctx: Ctx) -> None:
 def _usuarios(ctx: Ctx) -> None:
     df = usuarios.lista(ctx.store)
     st.caption("Cada trabajador entra con su propio usuario y clave. **Vendedor** solo ve Vender; "
-               "**Administrador** ve todo el panel. Las claves se guardan cifradas: nadie puede leerlas, "
+               "**Administrador** y **Maestro SAVA** ven todo el panel. Las claves se guardan cifradas: nadie puede leerlas, "
                "solo cambiarlas.")
     if df.empty:
         st.info("Todavía no hay usuarios creados en el programa.")
@@ -35,16 +35,18 @@ def _usuarios(ctx: Ctx) -> None:
     if ctx.reservados:
         st.caption("Usuarios de SAVA y de la configuración (no se cambian aquí): "
                    + ", ".join(sorted(ctx.reservados)))
-    if not ctx.reservados and not (df["activo"].astype(int).eq(1) & df["rol"].eq("admin")).any():
-        st.warning("Cree primero un usuario **Administrador** para usted. Mientras no exista, el programa "
-                   "sigue entrando con la clave única y los vendedores no pueden entrar.")
+    if not ctx.reservados and not _hay_jefe(df):
+        st.warning("Cree primero su propio usuario con perfil **Maestro SAVA** o **Administrador**. Mientras no "
+                   "exista, el programa entra con la clave única y los vendedores no pueden entrar. En cuanto lo "
+                   "cree, la clave única deja de servir y se entra con usuario y clave.")
 
     st.subheader("Crear usuario", anchor=False)
     with st.form("form_usuario_nuevo", clear_on_submit=True):
         c1, c2 = st.columns(2)
         nombre = c1.text_input("Nombre de la persona")
         usuario = c2.text_input("Usuario para entrar", placeholder="ej. ana.gomez")
-        perfil = st.radio("Perfil", ROLES_DEL_PROGRAMA, format_func=nombre_rol, index=1, horizontal=True)
+        perfil = st.radio("Perfil", ROLES_DEL_PROGRAMA, format_func=nombre_rol,
+                          index=ROLES_DEL_PROGRAMA.index(VENDEDOR), horizontal=True)
         c3, c4 = st.columns(2)
         clave = c3.text_input(f"Clave (mínimo {auth.LARGO_MINIMO_CLAVE} caracteres)", type="password")
         repetida = c4.text_input("Repita la clave", type="password")
@@ -69,9 +71,10 @@ def _usuarios(ctx: Ctx) -> None:
         if st.form_submit_button("Cambiar clave"):
             ejecutar(lambda: usuarios.cambiar_clave(ctx.store, elegido, nueva, otra, rol=ctx.rol) or True,
                      "Clave cambiada")
-    c1, c2 = st.columns(2)
-    otro_perfil = next(r for r in ROLES_DEL_PROGRAMA if r != fila["rol"])
-    if c1.button(f"Pasar a {nombre_rol(otro_perfil)}", width="stretch", disabled=elegido == ctx.usuario):
+    otros = [r for r in ROLES_DEL_PROGRAMA if r != fila["rol"]]
+    c0, c1, c2 = st.columns([1.2, 1, 1], vertical_alignment="bottom")
+    otro_perfil = c0.selectbox("Nuevo perfil", otros, format_func=nombre_rol, key=f"nuevo_perfil_{elegido}")
+    if c1.button("Cambiar perfil", width="stretch", disabled=elegido == ctx.usuario):
         if ejecutar(lambda: usuarios.cambiar_perfil(ctx.store, elegido, otro_perfil, rol=ctx.rol,
                                                     actor=ctx.usuario) or True, "Perfil cambiado"):
             st.rerun()
@@ -81,6 +84,13 @@ def _usuarios(ctx: Ctx) -> None:
         if ejecutar(lambda: usuarios.activar(ctx.store, elegido, not activo, rol=ctx.rol,
                                              actor=ctx.usuario) or True, "Usuario activado" if not activo else "Usuario desactivado"):
             st.rerun()
+
+
+def _hay_jefe(df) -> bool:
+    """Hay un administrador o maestro activo creado en el programa."""
+    if df.empty:
+        return False
+    return bool((df["activo"].astype(int).eq(1) & df["rol"].isin([ADMIN, MAESTRO])).any())
 
 
 def _bitacora(ctx: Ctx) -> None:

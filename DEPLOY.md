@@ -59,8 +59,8 @@ El orden importa: primero se limpia la demo y después se cargan los datos reale
 
 | Perfil | Quién | Ve | Puede |
 |---|---|---|---|
-| `maestro` | SAVA Software | Todo el panel + **Bitácora** | Lo del administrador y auditar quién cambió qué |
-| `admin` | Dueño del negocio | Todo el panel, incluida **Usuarios** | Vender, inventario, anular, caja, reportes, ajustes, crear trabajadores |
+| `maestro` | SAVA Software | Igual que el administrador | Igual que el administrador (soporte y auditoría) |
+| `admin` | Dueño del negocio | Todo el panel, incluidas **Usuarios** y **Bitácora** | Vender, inventario, anular, caja, reportes, ajustes, crear usuarios |
 | `vendedor` | Trabajadores | Solo **Vender** | Cobrar ventas |
 
 **Los trabajadores los crea el administrador dentro del programa** (menú *Usuarios*): nombre, usuario,
@@ -68,16 +68,18 @@ perfil y clave. La clave se guarda solo como huella PBKDF2 en la hoja `usuarios`
 leerla, solo cambiarla. Desactivar a alguien le cierra la sesión de inmediato; nunca se borra, para que la
 bitácora siga diciendo quién hizo cada cosa.
 
-**El maestro de SAVA va en los secrets** (no se puede crear ni quitar desde el programa):
+**Todos los usuarios se crean dentro del programa**, el maestro de SAVA incluido. No hace falta correr
+scripts ni pegar nada en los secrets:
 
-1. En la carpeta del programa: `python tools/crear_usuario.py`, perfil `maestro`. Imprime un bloque
-   `[USUARIOS.<usuario>]` con la clave en huella.
-2. Streamlit Community Cloud → la app → *Settings* → *Secrets*: pegar el bloque. Guardar.
+1. Entrar con la clave única (`APP_PASSWORD`).
+2. Menú **Usuarios** → *Crear usuario*: nombre, usuario (ej. `giuseppesan`), perfil **Maestro SAVA**,
+   clave dos veces → **Crear usuario**.
+3. Desde ese momento la clave única deja de servir: se entra con usuario y clave.
 
-Mientras no exista ningún `admin` ni `maestro` (en los secrets o creado en el programa), se entra con
-`APP_PASSWORD` (perfil administrador). Desde ahí el dueño crea primero su propio usuario administrador
-y luego el de cada trabajador; a partir de ese momento se entra con usuario y clave. Si un usuario está en
-los secrets y en el programa, valen los secrets.
+Mientras no exista ningún `admin` ni `maestro`, se entra con `APP_PASSWORD` (perfil administrador). Si se
+desactivan todos los administradores y maestros, vuelve a valer `APP_PASSWORD` para recuperar el acceso.
+La tabla `USUARIOS` de los secrets y `tools/crear_usuario.py` siguen funcionando pero son opcionales; si un
+usuario está en los secrets y en el programa, valen los secrets.
 
 La hoja `bitacora` guarda los últimos 5.000 cambios hechos con sesión iniciada (quién, cuándo y qué), y
 los ingresos al programa. *Cargar datos de demostración* y *Empezar con datos reales* no borran usuarios

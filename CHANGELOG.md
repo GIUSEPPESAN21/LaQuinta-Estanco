@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.11.0 · 2026-12-14 · maestro igual al administrador y creado desde el programa
+- El perfil **Maestro SAVA** tiene exactamente los mismos permisos que el administrador.
+- El administrador también ve la **Bitácora** (pestaña en Usuarios).
+- Todos los usuarios, el maestro incluido, se crean en **Usuarios → Crear usuario**: ya no hace falta correr
+  `tools/crear_usuario.py` ni pegar bloques en los secrets.
+- *Cambiar un usuario* permite elegir cualquiera de los tres perfiles.
+
 ## 0.10.0 · 2026-12-14 · centro de inventario
 - Pantalla **Centro de inventario** (administrador y maestro), traída de SAVA Stock:
   - Salud del inventario: cuántos días le alcanza cada producto, cuándo se agota, plata en bodega a costo y a
