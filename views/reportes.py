@@ -8,7 +8,8 @@ import streamlit as st
 
 from core import analisis, ia, reporte_pdf, schema
 from core.timeutil import hora_colombiana, local_date, now_utc
-from views.contexto import Ctx, con_pesos, cop, pedido, secreto
+from views.contexto import Ctx, cop, pedido, secreto
+from views.tarjetas import Fila, filas, registros
 from views.ui import encabezado, fila_metricas
 
 _AZUL = "#1D4ED8"
@@ -95,9 +96,9 @@ def render(ctx: Ctx) -> None:
     g4.plotly_chart(_barras(top, "nombre", "ventas", "Productos más vendidos", horizontal=True), width="stretch", config=_CFG)
 
     st.subheader("Productos más vendidos", anchor=False)
-    st.dataframe(con_pesos(top, "ventas", "utilidad"), hide_index=True, width="stretch",
-                 column_config={"sku": "Código", "nombre": "Producto", "unidades": "Unidades", "ventas": "Ventas",
-                                "utilidad": "Utilidad"})
+    filas([(k + 1, x) for k, x in enumerate(registros(top))],
+          lambda kx: Fila(f"{kx[0]}. {kx[1]['nombre']}", f"{int(kx[1]['unidades'])} und. · código {kx[1]['sku']}",
+                          cop(kx[1]["ventas"]), f"utilidad {cop(kx[1]['utilidad'])}"))
 
     ped = pedido(ctx)
     resumen = analisis.resumen_local(k, top, horas, ped, desde, hasta)

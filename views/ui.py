@@ -80,6 +80,46 @@ CSS = f"""
   background: {AZUL_SUAVE}; color: {AZUL}; border-radius: 999px; padding: .3rem .9rem;
   font-size: .95rem; font-weight: 600; white-space: nowrap;
 }}
+/* ---------- Tarjetas y listas (views/tarjetas.py) en lugar de tablas ---------- */
+.lq-rejilla {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: .75rem; margin: .2rem 0 .4rem; }}
+.lq-tj {{
+  background: #FFFFFF; border: 1px solid {BORDE}; border-radius: 14px; padding: .8rem .95rem;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .05); display: flex; flex-direction: column; gap: .45rem; min-width: 0;
+}}
+.lq-tj-cab {{ display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; }}
+.lq-tj-cab > div:first-child {{ min-width: 0; }}
+.lq-tj-tit {{ font-weight: 700; color: #111827; font-size: 1.02rem; line-height: 1.25; overflow-wrap: anywhere; }}
+.lq-tj-sub {{ color: {TEXTO_SUAVE}; font-size: .88rem; margin-top: .1rem; }}
+.lq-tj-cifra {{ text-align: right; white-space: nowrap; }}
+.lq-tj-cifra b {{ display: block; font-size: 1.3rem; color: #111827; line-height: 1.1; }}
+.lq-tj-cifra span {{ font-size: .78rem; color: {TEXTO_SUAVE}; }}
+.lq-tj-ets {{ display: flex; flex-wrap: wrap; gap: .3rem; }}
+.lq-tj-datos {{ display: grid; grid-template-columns: 1fr 1fr; gap: .35rem .8rem; margin: 0; }}
+.lq-tj-datos div {{ min-width: 0; }}
+.lq-tj-datos dt {{ font-size: .76rem; color: {TEXTO_SUAVE}; font-weight: 600; }}
+.lq-tj-datos dd {{ margin: 0; font-size: .95rem; color: {TEXTO}; font-weight: 600; overflow-wrap: anywhere; }}
+.lq-tj-nota {{ font-size: .8rem; color: {TEXTO_SUAVE}; border-top: 1px dashed {BORDE}; padding-top: .35rem; overflow-wrap: anywhere; }}
+.lq-tj-plana {{ border: 0; box-shadow: none; padding: 0; background: transparent; }}
+.lq-et {{ display: inline-block; border-radius: 999px; padding: .12rem .6rem; font-size: .78rem; font-weight: 700; white-space: nowrap; }}
+.lq-et-ok {{ background: #DCFCE7; color: #166534; }}
+.lq-et-aviso {{ background: #FEF3C7; color: #92400E; }}
+.lq-et-peligro {{ background: #FEE2E2; color: #B91C1C; }}
+.lq-et-info {{ background: {AZUL_SUAVE}; color: {AZUL}; }}
+.lq-et-neutro {{ background: #F1F5F9; color: #475569; }}
+.lq-lista {{ background: #FFFFFF; border: 1px solid {BORDE}; border-radius: 14px; overflow: hidden; margin: .2rem 0 .4rem; }}
+.lq-fl {{ display: flex; justify-content: space-between; align-items: center; gap: .8rem; padding: .6rem .9rem; }}
+.lq-fl + .lq-fl {{ border-top: 1px solid #EEF1F5; }}
+.lq-fl-izq {{ min-width: 0; }}
+.lq-fl-der {{ text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: .15rem; flex-shrink: 0; }}
+.lq-fl-tit {{ font-weight: 600; color: #111827; overflow-wrap: anywhere; }}
+.lq-fl-det {{ font-size: .82rem; color: {TEXTO_SUAVE}; }}
+.lq-fl-val {{ font-weight: 700; color: #111827; white-space: nowrap; }}
+/* Tarjetas con botones o casillas (ventas, toma de inventario): rejilla que llena la fila. */
+[data-testid='stLayoutWrapper']:has(> [class*='st-key-caja_']) {{
+  flex: 1 1 240px !important; min-width: 240px; max-width: 420px;
+}}
+[class*='st-key-caja_'] {{ background: #FFFFFF; }}
+[class*='st-key-caja_sel_'] {{ border-color: {AZUL} !important; box-shadow: 0 0 0 2px {AZUL_SUAVE}; }}
 /* ---------- Celular ---------- */
 @media (max-width: 640px) {{
   html {{ font-size: 15px !important; }}
@@ -104,6 +144,10 @@ CSS = f"""
   .st-key-resumen_cuenta {{
     display: flex; background: {AZUL_SUAVE}; border: 1px solid #C7D5FB; border-radius: 12px; padding: .5rem .8rem;
   }}
+  .lq-rejilla {{ grid-template-columns: 1fr; gap: .55rem; }}
+  .lq-tj {{ padding: .7rem .8rem; }}
+  .lq-fl {{ padding: .55rem .75rem; }}
+  [data-testid='stLayoutWrapper']:has(> [class*='st-key-caja_']) {{ flex-basis: 100% !important; min-width: 0; max-width: none; }}
   /* Tarjetas de Vender: dos por fila, sin desbordar. */
   [data-testid='stLayoutWrapper']:has(> [class*='st-key-tarjeta_']) {{
     flex: 1 1 calc(50% - .5rem) !important; min-width: 0; max-width: none;

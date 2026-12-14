@@ -13,7 +13,25 @@ import streamlit as st
 from core import centro, schema
 from core.inventario import etiqueta, pedido_sugerido
 from core.timeutil import local_date, now_utc
-from views.contexto import Ctx, con_pesos, cop, ejecutar, inventario
+from views.contexto import Ctx, cop, ejecutar, inventario
+from views.tarjetas import (
+    AVISO,
+    INFO,
+    NEUTRO,
+    OK,
+    PELIGRO,
+    Fila,
+    Tarjeta,
+    decimal1,
+    fecha_corta,
+    filas,
+    html_tarjeta,
+    registros,
+    tarjeta_pedido,
+    tarjetas,
+    tono,
+    unidades,
+)
 from views.ui import AZUL, encabezado
 
 _CFG = {"displayModeBar": False}
@@ -84,25 +102,35 @@ def _salud(ctx: Ctx) -> None:
     fig.update_yaxes(autorange="reversed")
     st.plotly_chart(fig, width="stretch", config=_CFG)
 
-    filtro = st.multiselect("Ver solo", list(centro.ALERTAS), default=[a for a in centro.ALERTAS if a != "OK"],
+    f1, f2 = st.columns([1.6, 1])
+    filtro = f1.multiselect("Ver solo", list(centro.ALERTAS), default=[a for a in centro.ALERTAS if a != "OK"],
                             key="centro_filtro")
+    texto = f2.text_input("Buscar", placeholder="Nombre o código", key="centro_buscar")
     vista = salud[salud["alerta"].isin(filtro)] if filtro else salud
-    st.dataframe(
-        con_pesos(vista, "costo", "precio_venta", "valor_costo", "valor_venta"),
-        hide_index=True, width="stretch", height=420,
-        column_config={
-            "sku": "Código", "nombre": st.column_config.TextColumn("Producto", width="medium"),
-            "categoria": "Categoría", "stock": "Hay",
-            "venta_diaria": st.column_config.NumberColumn("Vende al día", format="%.1f"),
-            "dias_cobertura": st.column_config.NumberColumn("Le alcanza (días)", format="%d"),
-            "se_agota": st.column_config.DateColumn("Se agota el", format="DD/MM/YYYY"),
-            "costo": "Costo", "precio_venta": "Precio",
-            "margen_pct": st.column_config.NumberColumn("Margen", format="%d %%"),
-            "valor_costo": "En bodega (costo)", "valor_venta": "En bodega (precio)", "alerta": "Estado",
-        },
-    )
+    if texto:
+        t = texto.strip().lower()
+        vista = vista[vista["nombre"].str.lower().str.contains(t, regex=False) | (vista["sku"].str.lower() == t)]
+    if vista.empty:
+        st.info("Ningún producto con esos filtros.")
+    else:
+        tarjetas(registros(vista), _tarjeta_salud, "salud", por_pagina=12)
     st.download_button("Descargar en Excel", lambda: _excel(vista, "salud"), "salud_inventario.xlsx",
                        icon=":material/download:")
+
+
+def _tarjeta_salud(r: dict) -> Tarjeta:
+    dias = r.get("dias_cobertura")
+    dias_txt = "—" if dias is None or pd.isna(dias) else unidades(dias, "día", "días")
+    return Tarjeta(
+        titulo=r["nombre"],
+        subtitulo=f"{r['categoria']} · {r['sku']}",
+        cifra=("hay", int(r["stock"])),
+        etiquetas=[(r["alerta"], tono(r["alerta"]))],
+        datos=[("Vende al día", decimal1(r["venta_diaria"])), ("Le alcanza", dias_txt),
+               ("Se agota el", fecha_corta(r["se_agota"]) or "—"), ("Margen", f"{int(r['margen_pct'])} %"),
+               ("Costo", cop(r["costo"])), ("Precio", cop(r["precio_venta"])),
+               ("En bodega (costo)", cop(r["valor_costo"])), ("En bodega (precio)", cop(r["valor_venta"]))],
+    )
 
 
 # ------------------------------------------------------------------ kardex
@@ -131,12 +159,18 @@ def _kardex(ctx: Ctx) -> None:
                   color_discrete_sequence=[AZUL], hover_data=["fecha", "movimiento"])
     fig.update_layout(height=280, margin=dict(l=10, r=10, t=44, b=10), xaxis_title="Movimiento", yaxis_title=None)
     st.plotly_chart(fig, width="stretch", config=_CFG)
-    st.dataframe(con_pesos(k.iloc[::-1], "costo_unitario", "valor"), hide_index=True, width="stretch", height=360,
-                 column_config={"fecha": "Fecha", "movimiento": "Movimiento", "referencia": "Ref.", "nota": "Nota",
-                                "entrada": "Entra", "salida": "Sale", "saldo": "Saldo",
-                                "costo_unitario": "Costo und.", "valor": "Valor"})
+    filas(registros(k.iloc[::-1]), _fila_kardex, f"kardex_{sku}", por_pagina=20)
     st.download_button("Descargar kardex en Excel", lambda: _excel(k, "kardex"), f"kardex_{sku}.xlsx",
                        icon=":material/download:")
+
+
+def _fila_kardex(m: dict) -> Fila:
+    entra, sale = int(m["entrada"]), int(m["salida"])
+    cambio = f"+{entra}" if entra else f"−{sale}"
+    extra = " · ".join(str(x) for x in (m.get("referencia"), m.get("nota")) if str(x or "").strip())
+    det = fecha_corta(m["fecha"]) + (f" · {extra}" if extra else "") + f" · {cop(m['costo_unitario'])} und."
+    return Fila(str(m["movimiento"]), det, cambio, f"queda {int(m['saldo'])} · {cop(m['valor'])}",
+                etiqueta=("Entra", OK) if entra else ("Sale", INFO))
 
 
 # ------------------------------------------------------------------ toma de inventario
@@ -145,20 +179,21 @@ def _toma(ctx: Ctx) -> None:
     st.caption("Cuente la bodega por categoría y escriba lo que hay de verdad. El programa muestra las "
                "diferencias en unidades y en pesos, y las guarda todas juntas (o ninguna, si algo falla).")
     inv = inventario(ctx)
-    cats = st.multiselect("Categorías a contar", sorted(inv["categoria"].unique()), placeholder="Todas",
+    contados: dict[str, int] = st.session_state.setdefault(_TOMA, {})
+    f1, f2 = st.columns([1.4, 1])
+    cats = f1.multiselect("Categorías a contar", sorted(inv["categoria"].unique()), placeholder="Todas",
                           key="toma_cats")
+    texto = f2.text_input("Buscar", placeholder="Nombre o código", key="toma_buscar")
     vista = inv[inv["categoria"].isin(cats)] if cats else inv
-    base = vista[["sku", "nombre", "presentacion", "categoria", "stock"]].assign(contado=vista["stock"])
-    editado = st.data_editor(
-        base, hide_index=True, width="stretch", height=380, key=f"toma_editor_{'-'.join(cats)}",
-        disabled=["sku", "nombre", "presentacion", "categoria", "stock"],
-        column_config={"sku": "Código", "nombre": "Producto", "presentacion": "Presentación",
-                       "categoria": "Categoría", "stock": "Sistema",
-                       "contado": st.column_config.NumberColumn("Contado", min_value=0, step=1, required=True)},
-    )
-    conteos = {r.sku: int(r.contado) for r in editado.itertuples() if pd.notna(r.contado) and int(r.contado) != int(r.stock)}
+    if texto:
+        t = texto.strip().lower()
+        vista = vista[vista["nombre"].str.lower().str.contains(t, regex=False) | (vista["sku"].str.lower() == t)
+                      | (vista["codigo_barras"] == texto.strip())]
+    _cajas_toma(registros(vista), contados)
+    stock_hoy = dict(zip(inv["sku"], inv["stock"].astype(int), strict=True))
+    conteos = {sku: n for sku, n in contados.items() if sku in stock_hoy and n != stock_hoy[sku]}
     if not conteos:
-        st.info("Cambie la columna «Contado» donde lo que hay no coincide con el sistema.")
+        st.info("Escriba en «Contado» lo que hay de verdad donde no coincide con el sistema.")
         return
     plan = centro.planear_conteo(inv, conteos)
     faltan = int(plan.loc[plan["valor_diferencia"] < 0, "valor_diferencia"].sum())
@@ -167,15 +202,66 @@ def _toma(ctx: Ctx) -> None:
     c[0].metric("Productos con diferencia", len(plan), border=True)
     c[1].metric("Faltante (a costo)", cop(-faltan), border=True)
     c[2].metric("Sobrante (a costo)", cop(sobran), border=True)
-    st.dataframe(con_pesos(plan, "valor_diferencia"), hide_index=True, width="stretch",
-                 column_config={"sku": "Código", "nombre": "Producto", "sistema": "Sistema", "contado": "Contado",
-                                "diferencia": "Diferencia", "valor_diferencia": "Valor"})
+    filas(registros(plan), _fila_conteo)
     motivo = st.text_input("Motivo", value="Toma de inventario", key="toma_motivo")
     if st.button(f"Guardar {len(plan)} ajustes", type="primary", icon=":material/save:"):
         n = ejecutar(lambda: centro.aplicar_conteo(ctx.store, conteos, motivo, rol=ctx.rol))
         if n:
+            st.session_state[_TOMA] = {}
             st.toast(f"Toma de inventario guardada: {n} productos ajustados")
             st.rerun()
+
+
+_TOMA = "toma_contados"
+_TOMA_PAGINA = 12
+
+
+def _anotar(sku: str) -> None:
+    st.session_state[_TOMA][sku] = int(st.session_state[f"toma_{sku}"])
+
+
+def _cajas_toma(productos: list[dict], contados: dict[str, int]) -> None:
+    """Una caja por producto con su casilla «Contado». Lo escrito se guarda aunque cambie de página o filtro."""
+    if not productos:
+        st.info("Ningún producto con esos filtros.")
+        return
+    n = min(len(productos), st.session_state.get("vermas_toma", _TOMA_PAGINA))
+    with st.container(horizontal=True, gap="small"):
+        for r in productos[:n]:
+            sku, sistema = r["sku"], int(r["stock"])
+            contado = contados.get(sku, sistema)
+            with st.container(border=True, key=f"caja_toma_{sku}"):
+                dif = contado - sistema
+                ets = [] if dif == 0 else [(f"{'Sobran' if dif > 0 else 'Faltan'} {abs(dif)}", INFO if dif > 0 else PELIGRO)]
+                st.markdown(html_tarjeta(Tarjeta(r["nombre"], f"{r['presentacion']} · {sku}", etiquetas=ets,
+                                                 cifra=("sistema", sistema)))
+                            .replace('class="lq-tj"', 'class="lq-tj lq-tj-plana"', 1), unsafe_allow_html=True)
+                st.number_input("Contado", min_value=0, max_value=100000, step=1, value=contado, key=f"toma_{sku}",
+                                on_change=_anotar, args=(sku,))
+    st.caption(f"Mostrando {n} de {len(productos)}")
+    c1, c2 = st.columns(2)
+    if n < len(productos):
+        faltan = len(productos) - n
+        if c1.button(f"Ver {min(faltan, _TOMA_PAGINA)} más (quedan {faltan})", icon=":material/expand_more:",
+                     width="stretch", key="btn_vermas_toma"):
+            st.session_state["vermas_toma"] = n + _TOMA_PAGINA
+            st.rerun(scope="fragment")
+    if contados:
+        c2.button("Borrar lo contado", icon=":material/restart_alt:", width="stretch", key="toma_borrar",
+                  on_click=_borrar_toma)
+
+
+def _borrar_toma() -> None:
+    contados = st.session_state.get(_TOMA, {})
+    for sku in contados:
+        st.session_state.pop(f"toma_{sku}", None)
+    st.session_state[_TOMA] = {}
+
+
+def _fila_conteo(r: dict) -> Fila:
+    dif = int(r["diferencia"])
+    return Fila(r["nombre"], f"Sistema {int(r['sistema'])} · contado {int(r['contado'])}", f"{dif:+d}",
+                cop(r["valor_diferencia"]), etiqueta=("Sobran", INFO) if dif > 0 else ("Faltan", PELIGRO))
 
 
 # ------------------------------------------------------------------ precios
@@ -203,19 +289,27 @@ def _precios(ctx: Ctx) -> None:
                 delta=f"{round(plan['margen_nuevo'].mean() - plan['margen_actual'].mean())} puntos", border=True)
     if not bajo.empty:
         st.warning(f"{len(bajo)} productos quedarían con margen menor a {centro.MARGEN_BAJO_PCT} %.")
-    st.dataframe(con_pesos(plan, "costo", "precio_actual", "precio_nuevo", "paquete_actual", "paquete_nuevo"),
-                 hide_index=True, width="stretch", height=360,
-                 column_config={"sku": "Código", "nombre": "Producto", "categoria": "Categoría", "costo": "Costo",
-                                "precio_actual": "Precio hoy", "precio_nuevo": "Precio nuevo",
-                                "margen_actual": st.column_config.NumberColumn("Margen hoy", format="%d %%"),
-                                "margen_nuevo": st.column_config.NumberColumn("Margen nuevo", format="%d %%"),
-                                "paquete_actual": "Paquete hoy", "paquete_nuevo": "Paquete nuevo"})
+    tarjetas(registros(plan), _tarjeta_precio, "precios", por_pagina=12)
     if st.button(f"Guardar precios nuevos ({len(cambian)})", type="primary", icon=":material/save:",
                  disabled=cambian.empty):
         n = ejecutar(lambda: centro.aplicar_precios(ctx.store, plan, rol=ctx.rol))
         if n:
             st.toast(f"Precios actualizados en {n} productos")
             st.rerun()
+
+
+def _tarjeta_precio(r: dict) -> Tarjeta:
+    ets = []
+    if int(r["precio_nuevo"]) == int(r["precio_actual"]):
+        ets.append(("Sin cambio", NEUTRO))
+    if int(r["margen_nuevo"]) < centro.MARGEN_BAJO_PCT:
+        ets.append(("Margen bajo", AVISO))
+    datos = [("Precio hoy", cop(r["precio_actual"])), ("Costo", cop(r["costo"])),
+             ("Margen hoy", f"{int(r['margen_actual'])} %"), ("Margen nuevo", f"{int(r['margen_nuevo'])} %")]
+    if int(r["paquete_actual"]) or int(r["paquete_nuevo"]):
+        datos += [("Paquete hoy", cop(r["paquete_actual"])), ("Paquete nuevo", cop(r["paquete_nuevo"]))]
+    return Tarjeta(r["nombre"], f"{r['categoria']} · {r['sku']}", etiquetas=ets,
+                   cifra=("precio nuevo", cop(r["precio_nuevo"])), datos=datos)
 
 
 # ------------------------------------------------------------------ pedido
@@ -241,12 +335,7 @@ def _pedido(ctx: Ctx) -> None:
         return
     st.metric("Costo aproximado del pedido", cop(int(ped["costo_estimado"].sum())), border=True,
               help=f"{len(ped)} productos")
-    st.dataframe(con_pesos(ped, "costo_estimado"), hide_index=True, width="stretch", height=300,
-                 column_config={"sku": "Código", "nombre": "Producto", "categoria": "Categoría", "stock": "Hay",
-                                "stock_minimo": "Mínimo",
-                                "venta_diaria": st.column_config.NumberColumn("Vende al día", format="%.1f"),
-                                "pedir_unidades": "Pedir (und.)", "pedir_paquetes": "Pedir (paq.)",
-                                "costo_estimado": "Costo aprox."})
+    tarjetas(registros(ped), lambda r: tarjeta_pedido(r, cop), "pedido_centro", por_pagina=12)
     proveedor = st.text_input("Nombre del proveedor (opcional)", key="ped_prov")
     texto = centro.texto_pedido(ped, ctx.cfg.get("negocio.nombre", ""), hoy, proveedor)
     st.code(texto, language=None)
