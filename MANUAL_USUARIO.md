@@ -39,6 +39,15 @@ quitar un usuario, escriba a SAVA.
 - **Carga masiva**: descargue *mis productos actuales*, corrija precios, costos y conteo en Excel y súbala.
   Lo que ya existe se actualiza y lo nuevo se crea. Deje `stock_inicial` vacío para no tocar el stock.
 
+## Centro de inventario (administrador)
+- **Salud del inventario**: cuántos días le alcanza cada producto y qué se agota primero. Empiece por los
+  que dicen «Agotado» o «Se agota pronto».
+- **Kardex**: elija un producto y vea todo lo que entró y salió. Sirve para explicar una diferencia.
+- **Toma de inventario**: escriba en «Contado» lo que hay de verdad; el programa muestra la diferencia en
+  pesos y guarda todos los ajustes juntos.
+- **Precios por categoría**: cuando el proveedor sube la lista, ponga el porcentaje y revise la vista previa.
+- **Pedido al proveedor**: copie el texto y péguelo en el chat del proveedor.
+
 ## Cuadre de caja
 Al cerrar, escriba la base con la que abrió y el efectivo contado. El programa dice si cuadra, sobra o falta.
 - **Salidas de efectivo**: si saca plata del cajón (pago a un proveedor, hielo, un domicilio, retiro del dueño),

@@ -5,7 +5,7 @@ import streamlit as st
 
 from core import auditoria, auth, permisos, schema
 from core.storage import ConflictoError
-from views import ajustes, caja, inicio, inventario, reportes, usuarios, vender, ventas
+from views import ajustes, caja, centro, inicio, inventario, reportes, usuarios, vender, ventas
 from views.contexto import estado_guardado, hay_nube, obtener_ctx, secreto, secreto_tabla
 from views.ui import encabezado, estilos, sello_sava
 
@@ -138,6 +138,7 @@ def main() -> None:
         "hoy": (lambda: inicio.render(ctx), "Hoy", ":material/today:"),
         "vender": (lambda: vender.render(ctx), "Vender", ":material/point_of_sale:"),
         "inventario": (lambda: inventario.render(ctx), "Inventario", ":material/inventory_2:"),
+        "centro": (lambda: centro.render(ctx), "Centro de inventario", ":material/monitor_heart:"),
         "ventas": (lambda: ventas.render(ctx), "Ventas", ":material/receipt_long:"),
         "caja": (lambda: caja.render(ctx), "Cuadre de caja", ":material/payments:"),
         "reportes": (lambda: reportes.render(ctx), "Reportes e IA", ":material/insights:"),

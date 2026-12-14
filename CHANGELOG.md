@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.10.0 · 2026-12-14 · centro de inventario
+- Pantalla **Centro de inventario** (administrador y maestro), traída de SAVA Stock:
+  - Salud del inventario: cuántos días le alcanza cada producto, cuándo se agota, plata en bodega a costo y a
+    precio, sobrestock y productos con margen bajo o a pérdida, con puntaje de 0 a 100.
+  - Kardex: la historia de cada producto con entradas, salidas y saldo después de cada movimiento.
+  - Toma de inventario: conteo de muchos productos a la vez, guardado todo junto o nada.
+  - Precios por categoría: subir o bajar en porcentaje con redondeo, con vista previa del margen.
+  - Pedido al proveedor: texto listo para copiar en WhatsApp (el programa no lo envía).
+
 ## 0.9.0 · 2026-12-14 · usuarios desde el programa y perfil maestro
 - Pantalla **Usuarios** (administrador): crear trabajadores con nombre, usuario, perfil y clave; cambiar
   clave, cambiar perfil, desactivar y activar. Las claves van solo en huella PBKDF2 en la hoja `usuarios`.
