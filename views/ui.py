@@ -148,6 +148,11 @@ CSS = f"""
   .lq-tj {{ padding: .7rem .8rem; }}
   .lq-fl {{ padding: .55rem .75rem; }}
   [data-testid='stLayoutWrapper']:has(> [class*='st-key-caja_']) {{ flex-basis: 100% !important; min-width: 0; max-width: none; }}
+  /* Ventas: dos cajas por fila en celular, para que el historial no sea tan largo. */
+  [data-testid='stLayoutWrapper']:has(> [class*='st-key-caja_venta_']) {{ flex: 1 1 calc(50% - .5rem) !important; }}
+  [class*='st-key-caja_venta_'] .lq-tj-cab {{ flex-direction: column; gap: .15rem; }}
+  [class*='st-key-caja_venta_'] .lq-tj-cifra {{ text-align: left; }}
+  [class*='st-key-caja_venta_'] .lq-tj-cifra b {{ font-size: 1.15rem; }}
   /* Tarjetas de Vender: dos por fila, sin desbordar. */
   [data-testid='stLayoutWrapper']:has(> [class*='st-key-tarjeta_']) {{
     flex: 1 1 calc(50% - .5rem) !important; min-width: 0; max-width: none;
