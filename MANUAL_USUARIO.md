@@ -6,6 +6,16 @@ Cada persona entra con su usuario y su clave. El **administrador** ve todo el pa
 perfil aparecen en la barra lateral. Después de 5 claves erradas, ese usuario espera 15 minutos. Para crear o
 quitar un usuario, escriba a SAVA.
 
+## Usuarios (administrador)
+- Menú **Usuarios** → *Crear usuario*: nombre de la persona, usuario para entrar (ej. `ana.gomez`), perfil
+  (Vendedor o Administrador) y clave de al menos 8 caracteres, dos veces.
+- Cree primero **su propio** usuario administrador. Después, uno por cada trabajador: así cada venta y cada
+  cambio quedan a nombre de quien los hizo.
+- *Cambiar un usuario*: clave nueva, pasar de Vendedor a Administrador (o al revés) y Desactivar. Desactivar
+  saca a la persona del programa al momento; se puede volver a activar.
+- SAVA entra con un perfil **Maestro** para revisar la bitácora y corregir fallas; ese usuario no aparece en
+  la lista y no se puede quitar desde aquí.
+
 ## Vender
 1. Escanee el código de barras (se agrega 1 unidad sola) o escriba parte del nombre: «aguila lata», «antioqueño media».
    Si el lector lee un código que el programa no conoce, al administrador le pregunta qué producto es y lo guarda;

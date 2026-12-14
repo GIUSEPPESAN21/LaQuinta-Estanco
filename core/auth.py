@@ -1,11 +1,16 @@
-"""Acceso al programa: usuarios con perfil (administrador o vendedor) y clave propia.
+"""Acceso al programa: usuarios con perfil (maestro, administrador o vendedor) y clave propia.
 
-Los usuarios viven en los secrets de Streamlit, nunca en el repositorio ni en la base:
+Los usuarios vienen de dos lugares:
+
+- Los **secrets** de Streamlit (el maestro de SAVA y, si se quiere, el administrador):
 
     [USUARIOS.carlos]
     nombre = "Carlos Pérez"
     rol = "admin"            # "admin" o "vendedor"
     clave = "pbkdf2_sha256$600000$<sal>$<hash>"   # generada con tools/crear_usuario.py
+
+- La hoja `usuarios` de la base, donde el administrador crea a sus trabajadores desde la
+  pantalla Usuarios (`core/usuarios.py`). Si un usuario está en los dos lados, valen los secrets.
 
 La clave nunca se guarda en texto: solo su huella PBKDF2-SHA256 con sal propia.
 Sin la tabla `USUARIOS`, el programa sigue con la clave única `APP_PASSWORD` de siempre
@@ -19,11 +24,11 @@ import hmac
 import secrets
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 
-from core.permisos import ADMIN, ROLES
+from core.permisos import ADMIN, MAESTRO, ROLES, ROLES_DEL_PROGRAMA
 
 MAX_INTENTOS = 5
 BLOQUEO_SEGUNDOS = 15 * 60
@@ -105,8 +110,8 @@ class Directorio:
 
     @property
     def activo(self) -> bool:
-        """Hay al menos un administrador: se entra con usuario y clave."""
-        return any(u.rol == ADMIN for u, _ in self.usuarios.values())
+        """Hay al menos un administrador (o el maestro): se entra con usuario y clave."""
+        return any(u.rol in (ADMIN, MAESTRO) for u, _ in self.usuarios.values())
 
 
 def normalizar_usuario(usuario: str) -> str:
@@ -126,7 +131,7 @@ def cargar_usuarios(tabla: Mapping | None) -> Directorio:
         huella = str(datos.get("clave", "")).strip()
         nombre = str(datos.get("nombre", "")).strip() or usuario
         if rol not in ROLES:
-            errores.append(f"Usuario «{usuario}»: perfil «{rol}» no existe (use admin o vendedor).")
+            errores.append(f"Usuario «{usuario}»: perfil «{rol}» no existe (use maestro, admin o vendedor).")
             continue
         if not es_hash(huella):
             errores.append(f"Usuario «{usuario}»: la clave debe ir como huella (tools/crear_usuario.py), nunca en texto.")
@@ -137,9 +142,33 @@ def cargar_usuarios(tabla: Mapping | None) -> Directorio:
         usuarios[usuario] = (Usuario(usuario=usuario, nombre=nombre, rol=rol), huella)
     d = Directorio(usuarios=usuarios, errores=tuple(errores))
     if usuarios and not d.activo:
-        errores.append("No hay ningún usuario con perfil admin: se mantiene la clave única.")
+        errores.append("No hay ningún usuario con perfil admin o maestro: se mantiene la clave única.")
         d = Directorio(usuarios=usuarios, errores=tuple(errores))
     return d
+
+
+def combinar(directorio: Directorio, filas: Iterable[Mapping]) -> Directorio:
+    """Suma los usuarios activos de la hoja `usuarios` a los de los secrets (que mandan si se repiten).
+
+    Desde la base solo valen los perfiles administrador y vendedor con clave en huella: una fila
+    editada a mano con perfil maestro o clave en texto se ignora.
+    """
+    usuarios = dict(directorio.usuarios)
+    errores = list(directorio.errores)
+    for f in filas:
+        usuario = normalizar_usuario(str(f.get("usuario", "")))
+        if not usuario or not int(f.get("activo") or 0):
+            continue
+        rol = str(f.get("rol", "")).strip().lower()
+        huella = str(f.get("clave", "")).strip()
+        if rol not in ROLES_DEL_PROGRAMA or not es_hash(huella):
+            errores.append(f"Usuario «{usuario}» de la base: datos inválidos, no puede entrar.")
+            continue
+        if usuario in usuarios:
+            continue
+        nombre = str(f.get("nombre", "")).strip() or usuario
+        usuarios[usuario] = (Usuario(usuario=usuario, nombre=nombre, rol=rol), huella)
+    return Directorio(usuarios=usuarios, errores=tuple(errores))
 
 
 # Bloqueo por usuario (sobrevive a cerrar la pestaña; dura mientras el servidor esté encendido).

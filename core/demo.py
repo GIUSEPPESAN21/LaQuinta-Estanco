@@ -201,6 +201,8 @@ def cargar_demo(store: Store, ahora: datetime | None = None) -> None:
     nuevas = construir(ahora)
     with store.transaction("Carga datos de demostración") as tx:
         for nombre, df in nuevas.items():
+            if nombre in (schema.USUARIOS, schema.BITACORA):
+                continue  # los usuarios y la bitácora no son datos de demostración
             if nombre == schema.CONFIG:
                 cfg = tx.tabla(schema.CONFIG)
                 cfg = cfg[cfg["clave"] != "demo.activo"]

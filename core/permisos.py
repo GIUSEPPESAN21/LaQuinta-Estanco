@@ -1,13 +1,20 @@
-"""Perfiles de acceso (administrador y vendedor) y lo que cada uno puede hacer.
+"""Perfiles de acceso (maestro SAVA, administrador y vendedor) y lo que cada uno puede hacer.
+
+El perfil **maestro** es de SAVA Software: hace todo lo del administrador, ve la bitácora de
+cambios para auditar y corregir fallas, y solo existe en los secrets (el negocio no puede crearlo
+ni quitarlo desde el programa).
 
 El permiso se revalida dentro de cada función de `core/` que cambia datos:
 ocultar una pantalla o un botón no es control de acceso.
 """
 from __future__ import annotations
 
+MAESTRO = "maestro"
 ADMIN = "admin"
 VENDEDOR = "vendedor"
-ROLES: tuple[str, ...] = (ADMIN, VENDEDOR)
+ROLES: tuple[str, ...] = (MAESTRO, ADMIN, VENDEDOR)
+# Perfiles que se pueden crear desde el programa (el maestro solo vive en los secrets).
+ROLES_DEL_PROGRAMA: tuple[str, ...] = (ADMIN, VENDEDOR)
 
 # Capacidades: acciones que cambian datos o muestran información del negocio.
 VENDER = "vender"
@@ -16,11 +23,16 @@ ANULAR_VENTA = "anular_venta"
 CUADRE_CAJA = "cuadre_caja"
 CONFIGURAR_NEGOCIO = "configurar_negocio"
 VER_METRICAS = "ver_metricas"
+GESTIONAR_USUARIOS = "gestionar_usuarios"
+VER_BITACORA = "ver_bitacora"
+
+_ADMIN = frozenset(
+    {VENDER, GESTIONAR_INVENTARIO, ANULAR_VENTA, CUADRE_CAJA, CONFIGURAR_NEGOCIO, VER_METRICAS, GESTIONAR_USUARIOS}
+)
 
 CAPACIDADES: dict[str, frozenset[str]] = {
-    ADMIN: frozenset(
-        {VENDER, GESTIONAR_INVENTARIO, ANULAR_VENTA, CUADRE_CAJA, CONFIGURAR_NEGOCIO, VER_METRICAS}
-    ),
+    MAESTRO: _ADMIN | {VER_BITACORA},
+    ADMIN: _ADMIN,
     VENDEDOR: frozenset({VENDER}),
 }
 
@@ -32,10 +44,11 @@ PANTALLAS: dict[str, str] = {
     "ventas": ANULAR_VENTA,
     "caja": CUADRE_CAJA,
     "reportes": VER_METRICAS,
+    "usuarios": GESTIONAR_USUARIOS,
     "ajustes": CONFIGURAR_NEGOCIO,
 }
 
-_NOMBRES = {ADMIN: "Administrador", VENDEDOR: "Vendedor"}
+_NOMBRES = {MAESTRO: "Maestro SAVA", ADMIN: "Administrador", VENDEDOR: "Vendedor"}
 
 
 class PermisoDenegadoError(ValueError):

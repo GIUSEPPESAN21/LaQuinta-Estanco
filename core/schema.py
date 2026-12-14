@@ -21,6 +21,8 @@ VENTA_ITEMS = "venta_items"
 CIERRES_CAJA = "cierres_caja"
 SALIDAS_CAJA = "salidas_caja"
 CONFIG = "config"
+USUARIOS = "usuarios"
+BITACORA = "bitacora"
 
 COLUMNAS: dict[str, list[str]] = {
     PRODUCTOS: [
@@ -91,6 +93,10 @@ COLUMNAS: dict[str, list[str]] = {
     ],
     # Plata que sale del cajón durante el día (proveedor, hielo, domicilio, retiro del dueño).
     SALIDAS_CAJA: ["id", "fecha_utc", "fecha_local", "hora_local", "concepto", "valor", "nota"],
+    # Usuarios creados desde el programa. `clave` es solo la huella PBKDF2, nunca la clave.
+    USUARIOS: ["usuario", "nombre", "rol", "clave", "activo", "creado_por", "creado_utc", "actualizado_utc"],
+    # Quién cambió qué: una fila por cada guardado hecho con sesión iniciada.
+    BITACORA: ["id", "fecha_utc", "fecha_local", "hora_local", "usuario", "rol", "accion"],
     CONFIG: ["clave", "valor"],
 }
 
@@ -114,6 +120,8 @@ COLUMNAS_ENTERAS: dict[str, set[str]] = {
         "salidas_efectivo",
     },
     SALIDAS_CAJA: {"id", "valor"},
+    USUARIOS: {"activo"},
+    BITACORA: {"id"},
     CONFIG: set(),
 }
 

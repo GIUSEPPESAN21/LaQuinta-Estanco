@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.9.0 · 2026-12-14 · usuarios desde el programa y perfil maestro
+- Pantalla **Usuarios** (administrador): crear trabajadores con nombre, usuario, perfil y clave; cambiar
+  clave, cambiar perfil, desactivar y activar. Las claves van solo en huella PBKDF2 en la hoja `usuarios`.
+- Perfil **Maestro SAVA** (solo desde los secrets): todo lo del administrador más la **Bitácora**, con quién
+  cambió qué y cuándo (últimos 5.000 cambios e ingresos).
+- El acceso suma los usuarios de los secrets y los del programa; los secrets mandan si se repiten. Una fila
+  editada a mano con perfil maestro o clave en texto no deja entrar.
+- Cargar la demostración o empezar con datos reales ya no borra usuarios ni bitácora.
+
 ## 0.8.0 · 2026-12-13 · interfaz blanca y vista de celular
 - Interfaz toda blanca: sin negro ni dorado. Barra lateral blanca, títulos y textos en gris oscuro muy legible y
   botones en azul (#1D4ED8); los secundarios con borde azul. La franja de cada pantalla es blanca con borde azul.
