@@ -1,5 +1,18 @@
 # Cambios
 
+## 0.13.0 · 2026-12-14 · tarjetas en lugar de tablas
+- Ninguna pantalla usa ya las tablas de Streamlit. Los productos, el pedido, la salud del inventario, los precios
+  y los cierres de caja se ven en **tarjetas** con el dato principal grande y el estado en una etiqueta de color
+  (OK, Bajo mínimo, Agotado, Se agota pronto, Margen bajo, Vende a pérdida, Sobrestock, Sin ventas).
+- Las listas cortas (lo más vendido, medios de pago, salidas, kardex, bitácora, renglones de la factura) se ven
+  como **renglones** con el nombre a la izquierda y el valor a la derecha.
+- Las listas largas muestran 12 tarjetas y un botón «Ver más»; Existencias, Salud del inventario y Toma de
+  inventario tienen búsqueda por nombre o código.
+- Ventas: cada venta es una caja con «Ver»; el detalle, el recibo por WhatsApp y la anulación se abren en una
+  ventana encima.
+- Toma de inventario: una caja por producto con su casilla «Contado»; lo escrito se guarda aunque cambie de
+  página o de categoría, y muestra «Sobran» o «Faltan» en cada caja.
+- Las descargas a Excel y todos los valores en pesos siguen iguales.
 ## 0.12.0 · 2026-12-14 · Acerca de SAVA
 - Nueva pantalla **Acerca de SAVA** (todos los perfiles): quiénes somos, servicios (Stock, NFC, Setup, Care),
   los tres planes con el del negocio resaltado, fundador y contacto. Traída de «Conozca SAVA» de SAVA Stock.

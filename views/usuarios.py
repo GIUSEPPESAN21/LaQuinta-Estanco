@@ -6,6 +6,7 @@ import streamlit as st
 from core import auth, schema, usuarios
 from core.permisos import ADMIN, MAESTRO, ROLES_DEL_PROGRAMA, VENDEDOR, VER_BITACORA, nombre_rol, puede
 from views.contexto import Ctx, ejecutar
+from views.tarjetas import INFO, NEUTRO, OK, Fila, Tarjeta, fecha_corta, filas, registros, tarjetas
 from views.ui import encabezado
 
 
@@ -29,9 +30,7 @@ def _usuarios(ctx: Ctx) -> None:
     if df.empty:
         st.info("Todavía no hay usuarios creados en el programa.")
     else:
-        vista = [{"Usuario": r["usuario"], "Nombre": r["nombre"], "Perfil": nombre_rol(r["rol"]),
-                  "Estado": "Activo" if int(r["activo"]) else "Desactivado"} for r in df.to_dict("records")]
-        st.dataframe(vista, hide_index=True, width="stretch")
+        tarjetas(df.to_dict("records"), _tarjeta_usuario, "usuarios", por_pagina=12)
     if ctx.reservados:
         st.caption("Usuarios de SAVA y de la configuración (no se cambian aquí): "
                    + ", ".join(sorted(ctx.reservados)))
@@ -103,7 +102,18 @@ def _bitacora(ctx: Ctx) -> None:
     if quien:
         bit = bit[bit["usuario"].isin(quien)]
     vista = bit.sort_values("id", ascending=False).head(500)
-    st.dataframe(
-        vista[["fecha_local", "hora_local", "usuario", "rol", "accion"]].rename(columns={
-            "fecha_local": "Fecha", "hora_local": "Hora", "usuario": "Usuario", "rol": "Perfil", "accion": "Qué hizo"}),
-        hide_index=True, width="stretch")
+    filas(registros(vista), _fila_bitacora, "bitacora", por_pagina=25)
+
+
+def _fila_bitacora(r: dict) -> Fila:
+    return Fila(str(r["accion"]), f"{r['usuario']} · {nombre_rol(r['rol'])}",
+                str(r["hora_local"]), fecha_corta(r["fecha_local"]))
+
+
+def _tarjeta_usuario(r: dict) -> Tarjeta:
+    activo = bool(int(r["activo"]))
+    return Tarjeta(
+        titulo=str(r["nombre"] or r["usuario"]),
+        subtitulo=f"Usuario: {r['usuario']}",
+        etiquetas=[(nombre_rol(r["rol"]), INFO), ("Activo", OK) if activo else ("Desactivado", NEUTRO)],
+    )

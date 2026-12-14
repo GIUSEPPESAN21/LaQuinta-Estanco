@@ -7,6 +7,7 @@ import pandas as pd
 import streamlit as st
 
 from core import catalogo, schema
+from core.centro import MARGEN_BAJO_PCT
 from core.inventario import (
     LineaEntrada,
     ProductoNuevo,
@@ -19,7 +20,9 @@ from core.inventario import (
     registrar_entradas,
 )
 from core.money import DineroInvalidoError, parse_pesos
-from views.contexto import Ctx, con_pesos, cop, ejecutar, inventario, pedido, stock
+from views.contexto import Ctx, cop, ejecutar, inventario, pedido, stock
+from views.tarjetas import AVISO, Fila, Tarjeta, filas, registros, tarjeta_pedido, tarjetas, tono
+from views.tarjetas import filas as lista_filas
 from views.ui import encabezado, fila_metricas
 
 
@@ -94,29 +97,32 @@ def _existencias(ctx: Ctx) -> None:
                       | (vista["sku"].str.lower() == t)]
     cols = ["sku", "nombre", "presentacion", "categoria", "stock", "stock_minimo", "estado", "precio_venta",
             "precio_paquete", "costo", "margen_pct", "valor_costo", "codigo_barras"]
-    st.dataframe(
-        con_pesos(vista[cols], "precio_venta", "precio_paquete", "costo", "valor_costo"),
-        hide_index=True,
-        width="stretch",
-        height=480,
-        column_config={
-            "sku": "Código",
-            "nombre": "Producto",
-            "presentacion": "Presentación",
-            "categoria": "Categoría",
-            "stock": "Stock",
-            "stock_minimo": "Mínimo",
-            "estado": "Estado",
-            "precio_venta": "Precio und.",
-            "precio_paquete": "Precio paquete",
-            "costo": "Costo",
-            "margen_pct": st.column_config.NumberColumn("Margen", format="%d %%"),
-            "valor_costo": "Valor a costo",
-            "codigo_barras": "Código de barras",
-        },
-    )
+    if vista.empty:
+        st.info("Ningún producto coincide con la búsqueda.")
+    else:
+        tarjetas(registros(vista), _tarjeta_producto, "existencias", por_pagina=12)
     st.download_button("Descargar inventario en Excel", lambda: _excel(vista[cols], "inventario"), "inventario.xlsx",
                        icon=":material/download:")
+
+
+def _tarjeta_producto(r: dict) -> Tarjeta:
+    ets = [(r["estado"], tono(r["estado"]))]
+    if int(r["precio_venta"]) and int(r["margen_pct"]) < MARGEN_BAJO_PCT:
+        ets.append(("Margen bajo", AVISO))
+    datos = [("Precio und.", cop(r["precio_venta"]))]
+    if int(r["precio_paquete"]):
+        datos.append((f"Paquete x{int(r['unidades_paquete'])}", cop(r["precio_paquete"])))
+    datos += [("Costo", cop(r["costo"])), ("Margen", f"{int(r['margen_pct'])} %"),
+              ("Mínimo", int(r["stock_minimo"])), ("Valor a costo", cop(r["valor_costo"]))]
+    codigo = str(r.get("codigo_barras") or "").strip()
+    return Tarjeta(
+        titulo=r["nombre"],
+        subtitulo=" · ".join(x for x in (str(r["presentacion"]), str(r["categoria"])) if x),
+        cifra=("en stock", int(r["stock"])),
+        etiquetas=ets,
+        datos=datos,
+        nota=f"Código {r['sku']}" + (f" · barras {codigo}" if codigo else ""),
+    )
 
 
 def _pedido(ctx: Ctx) -> None:
@@ -127,22 +133,7 @@ def _pedido(ctx: Ctx) -> None:
         st.success("No hay nada que pedir por ahora.")
         return
     st.metric("Costo aproximado del pedido", cop(int(ped["costo_estimado"].sum())))
-    st.dataframe(
-        con_pesos(ped, "costo_estimado"),
-        hide_index=True,
-        width="stretch",
-        column_config={
-            "sku": "Código",
-            "nombre": "Producto",
-            "categoria": "Categoría",
-            "stock": "Hay",
-            "stock_minimo": "Mínimo",
-            "venta_diaria": st.column_config.NumberColumn("Venta diaria", format="%.1f"),
-            "pedir_unidades": "Pedir (und.)",
-            "pedir_paquetes": "Pedir (paquetes)",
-            "costo_estimado": "Costo aprox.",
-        },
-    )
+    tarjetas(registros(ped), lambda r: tarjeta_pedido(r, cop), "pedido_inv", por_pagina=12)
     st.download_button("Descargar pedido en Excel", lambda: _excel(ped, "pedido"), "pedido_sugerido.xlsx",
                        icon=":material/download:")
 
@@ -189,11 +180,12 @@ def _entrada(ctx: Ctx) -> None:
 
     if not lineas:
         return
-    vista = [{"Producto": etiqueta(por_sku.at[x["sku"], "nombre"], por_sku.at[x["sku"], "presentacion"])
-              if x["sku"] in por_sku.index else x["sku"],
-              "Unidades": x["unidades"], "Costo unidad": cop(x["costo_unitario"]),
-              "Total": cop(x["unidades"] * x["costo_unitario"])} for x in lineas]
-    st.dataframe(vista, hide_index=True, width="stretch")
+    def _linea(x: dict) -> Fila:
+        nombre = (etiqueta(por_sku.at[x["sku"], "nombre"], por_sku.at[x["sku"], "presentacion"])
+                  if x["sku"] in por_sku.index else x["sku"])
+        return Fila(nombre, f"{x['unidades']} und. × {cop(x['costo_unitario'])}", cop(x["unidades"] * x["costo_unitario"]))
+
+    filas(lineas, _linea)
     total = sum(x["unidades"] * x["costo_unitario"] for x in lineas)
     st.markdown(f"**{len(lineas)}** productos · **{sum(x['unidades'] for x in lineas)}** unidades · "
                 f"total de la factura **{cop(total)}**")
@@ -324,6 +316,14 @@ def _codigos(ctx: Ctx) -> None:
                 st.rerun()
 
 
+def _fila_carga(f: dict) -> Fila:
+    contado = f.get("stock_inicial")
+    det = " · ".join(x for x in (str(f["presentacion"]), str(f["categoria"]),
+                                 f"costo {cop(f['costo'])}",
+                                 "stock sin cambio" if contado is None else f"contado {int(contado)}") if x)
+    return Fila(f["nombre"], det, cop(f["precio_venta"]))
+
+
 def _carga(ctx: Ctx) -> None:
     st.markdown(
         "Para poner el inventario real: descargue **sus productos actuales**, corrija precio y costo, "
@@ -352,7 +352,9 @@ def _carga(ctx: Ctx) -> None:
     for e in errores[:20]:
         st.warning(e)
     if filas:
-        st.dataframe(pd.DataFrame(filas).head(50), hide_index=True, width="stretch")
+        lista_filas(filas[:50], _fila_carga)
+        if len(filas) > 50:
+            st.caption(f"Se muestran 50 de {len(filas)}; se cargan todos.")
         if st.button(f"Cargar {len(filas)} productos", type="primary"):
             res = ejecutar(lambda: cargar_catalogo(ctx.store, filas, rol=ctx.rol))
             if res:

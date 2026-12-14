@@ -8,7 +8,8 @@ import streamlit as st
 from core import analisis, caja, demo, schema
 from core.inventario import CLAVE_PRECIOS_EJEMPLO
 from core.timeutil import hora_colombiana, local_date, now_utc
-from views.contexto import Ctx, con_pesos, cop, ejecutar, inventario, pedido
+from views.contexto import Ctx, cop, ejecutar, inventario, pedido
+from views.tarjetas import PELIGRO, Fila, filas, registros
 from views.ui import encabezado, fila_metricas
 
 
@@ -59,21 +60,14 @@ def render(ctx: Ctx) -> None:
         if top.empty:
             st.info("Todavía no hay ventas hoy. Vaya a **Vender** para registrar la primera.")
         else:
-            st.dataframe(
-                con_pesos(top[["nombre", "unidades", "ventas"]], "ventas"),
-                hide_index=True,
-                width="stretch",
-                column_config={"nombre": st.column_config.TextColumn("Producto", width="medium"),
-                               "unidades": st.column_config.NumberColumn("Und.", width="small"),
-                               "ventas": st.column_config.TextColumn("Ventas", width="small")},
-            )
+            filas(registros(top), lambda r: Fila(r["nombre"], f"{int(r['unidades'])} und.", cop(r["ventas"])))
         st.subheader("Ventas por medio de pago", anchor=False)
-        st.dataframe(
-            con_pesos(analisis.por_medio(v_hoy), "ventas"),
-            hide_index=True,
-            width="stretch",
-            column_config={"medio_pago": "Medio de pago", "ventas": "Valor", "num": "Ventas"},
-        )
+        medios = analisis.por_medio(v_hoy)
+        if medios.empty:
+            st.caption("Sin ventas todavía.")
+        else:
+            filas(registros(medios), lambda r: Fila(str(r["medio_pago"]).capitalize(), _n_ventas(r["num"]),
+                                                    cop(r["ventas"])))
     with der:
         st.subheader("Alertas de inventario", anchor=False)
         a1 = a2 = fila_metricas("alertas")
@@ -85,17 +79,15 @@ def render(ctx: Ctx) -> None:
         if pedido_df.empty:
             st.success("Todo está por encima del mínimo.")
         else:
-            st.dataframe(
-                pedido_df[["nombre", "stock", "pedir_unidades"]].head(10),
-                hide_index=True,
-                width="stretch",
-                column_config={
-                    "nombre": st.column_config.TextColumn("Producto", width="medium"),
-                    "stock": st.column_config.NumberColumn("Hay", width="small"),
-                    "pedir_unidades": st.column_config.NumberColumn("Pedir", width="small"),
-                },
-            )
+            filas(registros(pedido_df.head(10)),
+                  lambda r: Fila(r["nombre"], f"Hay {int(r['stock'])}", f"Pedir {int(r['pedir_unidades'])}",
+                                 etiqueta=("Agotado", PELIGRO) if int(r["stock"]) <= 0 else None))
             st.caption(f"Pedido completo ({len(pedido_df)} productos) en Inventario → Qué pedir.")
+
+
+def _n_ventas(n) -> str:
+    n = int(n)
+    return f"{n} venta" if n == 1 else f"{n} ventas"
 
 
 def _avisos_puesta_en_marcha(ctx: Ctx, productos, hoy) -> None:

@@ -6,7 +6,8 @@ import streamlit as st
 from core import caja, schema
 from core.money import DineroInvalidoError, parse_pesos
 from core.timeutil import local_date, now_utc
-from views.contexto import Ctx, con_pesos, cop, ejecutar
+from views.contexto import Ctx, cop, ejecutar
+from views.tarjetas import INFO, OK, PELIGRO, Fila, Tarjeta, fecha_corta, filas, registros, tarjetas
 from views.ui import encabezado, fila_metricas
 
 
@@ -22,11 +23,7 @@ def render(ctx: Ctx) -> None:
     c2.metric("Ventas", r.num_ventas, border=True)
     c3.metric("Anuladas", r.anuladas, border=True)
     c4.metric("Salidas de efectivo", cop(r.salidas), border=True)
-    st.dataframe(
-        [{"Medio de pago": m, "Valor": cop(v)} for m, v in r.por_medio.items()],
-        hide_index=True,
-        width="stretch",
-    )
+    filas(list(r.por_medio.items()), lambda mv: Fila(str(mv[0]).capitalize(), valor=cop(mv[1])))
 
     cierres = ctx.store.tabla(schema.CIERRES_CAJA)
     ya = cierres[cierres["fecha_local"] == dia.isoformat()]
@@ -61,20 +58,24 @@ def render(ctx: Ctx) -> None:
 
     if not cierres.empty:
         st.subheader("Cierres anteriores", anchor=False)
-        st.dataframe(
-            con_pesos(cierres.sort_values("fecha_local", ascending=False)[
-                ["fecha_local", "base_inicial", "ventas_efectivo", "efectivo_esperado", "efectivo_contado",
-                 "diferencia", "salidas_efectivo", "ventas_otros_medios", "num_ventas", "nota"]
-            ], "base_inicial", "ventas_efectivo", "efectivo_esperado", "efectivo_contado", "diferencia",
-                "salidas_efectivo", "ventas_otros_medios"),
-            hide_index=True,
-            width="stretch",
-            column_config={"fecha_local": "Día", "base_inicial": "Base", "ventas_efectivo": "Ventas efectivo",
-                           "efectivo_esperado": "Esperado", "efectivo_contado": "Contado",
-                           "diferencia": "Diferencia", "salidas_efectivo": "Salidas",
-                           "ventas_otros_medios": "Otros medios",
-                           "num_ventas": "Ventas", "nota": "Nota"},
-        )
+        tarjetas(registros(cierres.sort_values("fecha_local", ascending=False)), _tarjeta_cierre, "cierres",
+                 por_pagina=6)
+
+
+def _tarjeta_cierre(f) -> Tarjeta:
+    dif = int(f["diferencia"])
+    estado = ("Cuadra", OK) if dif == 0 else ((f"Sobran {cop(dif)}", INFO) if dif > 0 else (f"Faltan {cop(-dif)}", PELIGRO))
+    n = int(f["num_ventas"])
+    return Tarjeta(
+        titulo=fecha_corta(f["fecha_local"]),
+        subtitulo=f"{n} venta" if n == 1 else f"{n} ventas",
+        cifra=("contado", cop(f["efectivo_contado"])),
+        etiquetas=[estado],
+        datos=[("Base", cop(f["base_inicial"])), ("Ventas en efectivo", cop(f["ventas_efectivo"])),
+               ("Salidas", cop(f["salidas_efectivo"])), ("Esperado", cop(f["efectivo_esperado"])),
+               ("Otros medios", cop(f["ventas_otros_medios"])), ("Diferencia", cop(dif))],
+        nota=str(f.get("nota") or ""),
+    )
 
 
 def _salidas(ctx: Ctx, salidas, dia, abierta: bool) -> None:
@@ -100,11 +101,9 @@ def _salidas(ctx: Ctx, salidas, dia, abierta: bool) -> None:
         if not abierta:
             st.caption("No hubo salidas ese día.")
         return
-    st.dataframe(
-        con_pesos(del_dia[["hora_local", "concepto", "valor", "nota"]], "valor"),
-        hide_index=True, width="stretch",
-        column_config={"hora_local": "Hora", "concepto": "Concepto", "valor": "Valor", "nota": "Detalle"},
-    )
+    filas(registros(del_dia), lambda x: Fila(x["concepto"], " · ".join(t for t in (str(x["hora_local"]),
+                                                                       str(x.get("nota") or "")) if t),
+                                             cop(x["valor"])))
     if abierta:
         opciones = {f"{r['hora_local']} · {r['concepto']} · {cop(int(r['valor']))}": int(r["id"])
                     for _, r in del_dia.iterrows()}
