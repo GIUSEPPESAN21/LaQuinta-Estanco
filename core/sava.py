@@ -223,7 +223,7 @@ def enlace_cotizacion(plan: str = "SAVA Basic") -> str:
 
 def pie_promocional() -> str:
     """Línea corta de promoción para el final de cada pantalla."""
-    return (f"Programa hecho por {EMPRESA}: {LEMA.lower()} en {ZONA}. "
+    return (f"Programa hecho por {EMPRESA}: software e IA para pymes en {ZONA}. "
             "Inventario, ventas, etiquetas NFC para reseñas y seguidores, instalación y soporte.")
 
 
