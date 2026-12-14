@@ -277,3 +277,40 @@ def test_centro_de_inventario_abre_todas_las_pestanas():
     assert not at.exception, at.exception
     assert len(at.tabs) == 5
     assert any(m.label == "Salud del inventario" for m in at.metric)
+
+
+def test_acerca_de_sava_y_pie_en_cada_pantalla():
+    from core import sava
+
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.run()
+    assert any("Todos los derechos reservados" in str(h.proto) for h in at.get("html"))  # pie también en el acceso
+    _entrar(at, "vendedor", "demo1234")
+    assert not at.exception, at.exception
+    pie = [str(h.proto) for h in at.get("html") if "lq-pie" in str(h.proto)]
+    assert pie and sava.WHATSAPP in pie[0]
+    barra = " ".join(c.value for c in at.sidebar.caption)
+    assert sava.TELEFONO in barra and "derechos reservados" in barra and sava.CORREO in barra
+
+
+def test_pagina_acerca_de_sava():
+    from core import sava
+
+    at = AppTest.from_string(
+        "from pathlib import Path\nfrom views import sava_info\n"
+        f"sava_info.render('Estanco La Quinta', Path({str(Path(APP).parent / 'assets' / 'sava-claro.png')!r}))",
+        default_timeout=90)
+    at.run()
+    assert not at.exception, at.exception
+    pagina = " ".join(str(h.proto) for h in at.get("html"))
+    assert "Su plan" in pagina and "SAVA NFC" in pagina and sava.CEO_NOMBRE in pagina
+    assert "derechos reservados" in pagina and sava.TELEFONO in pagina
+
+
+def test_sava_datos_oficiales():
+    from core import sava
+
+    assert sava.enlace_whatsapp().startswith("https://wa.me/57")
+    assert "%20" in sava.enlace_soporte("Estanco La Quinta", "Vender")
+    assert "$" not in sava.pie_promocional()  # sin precios
+    assert [s.nombre for s in sava.SERVICIOS] == ["SAVA Stock", "SAVA NFC", "SAVA Setup", "SAVA Care"]

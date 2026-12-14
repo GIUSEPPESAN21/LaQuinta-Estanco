@@ -63,3 +63,7 @@ Elija el periodo y vea ventas, utilidad, horas fuertes y productos estrella. Des
 
 ## Ventas
 Busque una venta, reenvíe el recibo o anúlela con el motivo (las unidades vuelven al inventario).
+
+## Acerca de SAVA
+- Menú **Acerca de SAVA**: quiénes somos, servicios, planes y cómo escribirnos. Soporte por WhatsApp
+  todos los días de 11:00 a. m. a 10:00 p. m.; el número está también al final de la barra lateral.

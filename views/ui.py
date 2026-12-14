@@ -10,6 +10,8 @@ from pathlib import Path
 
 import streamlit as st
 
+from core import sava
+
 AZUL = "#1D4ED8"
 AZUL_SUAVE = "#EEF3FF"
 TEXTO = "#1F2937"
@@ -27,6 +29,11 @@ CSS = f"""
 [data-testid='stMainBlockContainer'] {{
   max-width: 1240px; margin: 0 auto; padding-top: 1.6rem; padding-bottom: 3rem;
 }}
+/* Pie de SAVA al final de cada pantalla. */
+.lq-pie {{ margin-top: 2.5rem; padding: .9rem 1rem; border-top: 1px solid {BORDE}; text-align: center;
+  color: {TEXTO_SUAVE}; font-size: .88rem; line-height: 1.5; }}
+.lq-pie a {{ color: {AZUL}; font-weight: 600; text-decoration: none; white-space: nowrap; }}
+.lq-pie .lq-pie-der {{ font-size: .8rem; margin-top: .25rem; opacity: .85; }}
 /* Sin íconos de Streamlit arriba a la derecha (menú, compartir, GitHub, estrella, desplegar).
    No se oculta stHeader completo: ahí vive el botón para volver a abrir la barra lateral. */
 [data-testid='stToolbarActions'], [data-testid='stToolbarActionButton'], [data-testid='stMainMenu'],
@@ -122,25 +129,32 @@ def encabezado(titulo: str, subtitulo: str = "", etiqueta: str = "") -> None:
     st.html(f"<div class='lq-cabecera'><div><h1>{escape(titulo)}</h1>{sub}</div>{chip}</div>")
 
 
-SAVA = {
-    "lema": "Software + IA para pymes",
-    "zona": "Buga · Tuluá · Cali",
-    "whatsapp": "573222074527",
-    "whatsapp_txt": "322 207 4527",
-    "instagram": "savasoftware",
-    "web": "https://savasoftware.streamlit.app",
-}
 _RAIZ = Path(__file__).resolve().parent.parent / "assets"
 
 
 def sello_sava(fondo_oscuro: bool = True) -> None:
-    """Sello pequeño de SAVA (logo + datos de contacto) para la barra lateral y Ajustes."""
+    """Datos de SAVA al final de la barra lateral (y en Ajustes): logo, contacto y derechos reservados."""
     oscuro = fondo_oscuro and BARRA_LATERAL_OSCURA
     logo = _RAIZ / ("sava-claro.png" if oscuro else "sava-oscuro.png")
     st.image(str(logo), width=96)
     st.caption(
-        f"Desarrollado por **SAVA Software** · {SAVA['lema']} · {SAVA['zona']}  \n"
-        f"[WhatsApp {SAVA['whatsapp_txt']}](https://wa.me/{SAVA['whatsapp']}) · "
-        f"[@{SAVA['instagram']}](https://instagram.com/{SAVA['instagram']}) · "
-        f"[savasoftware.streamlit.app]({SAVA['web']})"
+        f"Desarrollado por **{sava.EMPRESA}** · {sava.LEMA}  \n"
+        f":material/call: [WhatsApp {sava.TELEFONO}]({sava.enlace_whatsapp()})  \n"
+        f":material/mail: {sava.CORREO}  \n"
+        f":material/location_on: {sava.SEDE} · {sava.ZONA}  \n"
+        f"[@{sava.INSTAGRAM_USUARIO}]({sava.INSTAGRAM}) · [savasoftware.streamlit.app]({sava.WEB})  \n"
+        f"{sava.DERECHOS}. Todos los derechos reservados."
     )
+
+
+def pie_sava() -> None:
+    """Pie de cada pantalla: una línea de promoción de SAVA con su WhatsApp."""
+    st.html(
+        "<div class='lq-pie'>"
+        f"<span>{escape(sava.pie_promocional())}</span> "
+        f"<a href='{escape(sava.enlace_whatsapp('Hola SAVA, vi su programa y quiero información para mi negocio. Mi negocio y ciudad: '))}' "
+        f"target='_blank' rel='noopener noreferrer'>Escríbanos al WhatsApp {escape(sava.TELEFONO)}</a>"
+        f"<div class='lq-pie-der'>{escape(sava.DERECHOS)}. Todos los derechos reservados.</div>"
+        "</div>"
+    )
+

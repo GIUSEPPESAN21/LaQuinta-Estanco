@@ -1,19 +1,22 @@
 """Estanco La Quinta · SAVA Stock. Solo enrutado, sesión y acceso."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import streamlit as st
 
 from core import auditoria, auth, permisos, schema
 from core.storage import ConflictoError
-from views import ajustes, caja, centro, inicio, inventario, reportes, usuarios, vender, ventas
+from views import ajustes, caja, centro, inicio, inventario, reportes, sava_info, usuarios, vender, ventas
 from views.contexto import estado_guardado, hay_nube, obtener_ctx, secreto, secreto_tabla
-from views.ui import encabezado, estilos, sello_sava
+from views.ui import encabezado, estilos, pie_sava, sello_sava
 
 st.set_page_config(page_title="Estanco La Quinta · SAVA Stock", page_icon=":material/liquor:", layout="wide")
 estilos()
 
 
 CLAVE_DEMO = "demo1234"
+_LOGO_SAVA = Path(__file__).resolve().parent / "assets" / "sava-claro.png"
 
 
 @st.cache_resource(show_spinner=False)
@@ -109,6 +112,7 @@ def main() -> None:
     usuario: auth.Usuario | None = st.session_state.get("usuario")
     if not st.session_state.get("autenticado") or usuario is None:
         _login(ctx, nombre)
+        pie_sava()
         return
     directorio = _directorio(ctx)
     vigente = directorio.usuarios.get(usuario.usuario, (None,))[0] == usuario
@@ -116,6 +120,7 @@ def main() -> None:
         # Le quitaron el acceso, lo desactivaron o le cambiaron el perfil: vuelve a entrar.
         st.session_state.clear()
         _login(ctx, nombre)
+        pie_sava()
         return
     ctx.rol = usuario.rol
     ctx.usuario = usuario.usuario
@@ -151,6 +156,9 @@ def main() -> None:
         st.Page(todas[p][0], title=todas[p][1], icon=todas[p][2], url_path=p, default=p == inicial)
         for p in permisos.pantallas_permitidas(ctx.rol)
     ]
+    # «Acerca de SAVA» la ven todos los perfiles: no muestra ni cambia datos del negocio.
+    paginas.append(st.Page(lambda: sava_info.render(nombre, _LOGO_SAVA), title="Acerca de SAVA",
+                           icon=":material/rocket_launch:", url_path="sava"))
     nav = st.navigation(paginas)
     with st.sidebar:
         st.divider()
@@ -159,6 +167,7 @@ def main() -> None:
             st.rerun()
         sello_sava(fondo_oscuro=True)
     nav.run()
+    pie_sava()
 
 
 main()
