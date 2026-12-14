@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.12.0 · 2026-12-14 · Acerca de SAVA
+- Nueva pantalla **Acerca de SAVA** (todos los perfiles): quiénes somos, servicios (Stock, NFC, Setup, Care),
+  los tres planes con el del negocio resaltado, fundador y contacto. Traída de «Conozca SAVA» de SAVA Stock.
+- Barra lateral: WhatsApp, correo, sede, redes de SAVA y derechos reservados.
+- Pie de SAVA al final de cada pantalla, también en la de acceso, con enlace a WhatsApp.
+- Datos de la empresa en un solo lugar: `core/sava.py`.
+
 ## 0.11.0 · 2026-12-14 · maestro igual al administrador y creado desde el programa
 - El perfil **Maestro SAVA** tiene exactamente los mismos permisos que el administrador.
 - El administrador también ve la **Bitácora** (pestaña en Usuarios).
