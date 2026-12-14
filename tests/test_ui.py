@@ -214,3 +214,36 @@ def test_entrada_de_varios_productos_desde_la_interfaz():
     assert not at.exception, at.exception
     assert len(s.tabla("movimientos")) == antes + 2
     assert at.session_state["entrada_lineas"] == []
+
+
+def test_admin_crea_y_desactiva_un_vendedor_desde_usuarios():
+    at = AppTest.from_string(_PLANTILLA.format(modulo="usuarios").replace(
+        "en_la_nube=False)", "en_la_nube=False, rol='admin', usuario='dueno')"), default_timeout=90)
+    at.run()
+    assert not at.exception, at.exception
+    assert any("Cree primero un usuario" in w.value for w in at.warning)
+    campos = {t.label: t for t in at.text_input}
+    campos["Nombre de la persona"].input("Ana Gómez")
+    campos["Usuario para entrar"].input("ana")
+    next(v for k, v in campos.items() if k.startswith("Clave (mínimo")).input("ana-2026x")
+    campos["Repita la clave"].input("ana-2026x")
+    next(b for b in at.button if b.label == "Crear usuario").click().run()
+    assert not at.exception, at.exception
+    s = at.session_state["store"]
+    assert s.tabla("usuarios")["usuario"].tolist() == ["ana"]
+    next(b for b in at.button if b.label == "Desactivar").click().run()
+    assert not at.exception, at.exception
+    assert s.tabla("usuarios")["activo"].tolist() == [0]
+    assert not at.tabs  # el administrador no ve la bitácora
+
+
+def test_maestro_de_los_secrets_entra_y_ve_usuarios():
+    from core import auth
+
+    h = auth.hash_clave("sava-2026x", iteraciones=1_000)
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.secrets["USUARIOS"] = {"sava": {"nombre": "SAVA Software", "rol": "maestro", "clave": h}}
+    at.run()
+    _entrar(at, "sava", "sava-2026x")
+    assert at.session_state["usuario"].rol == "maestro"
+    assert any("Maestro SAVA" in c.value for c in at.sidebar.caption)

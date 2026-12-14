@@ -57,19 +57,31 @@ El orden importa: primero se limpia la demo y después se cargan los datos reale
 
 ## Usuarios y perfiles
 
-| Perfil | Ve | Puede |
-|---|---|---|
-| `admin` | Todo el panel | Vender, inventario, anular ventas, cuadre de caja, reportes, ajustes |
-| `vendedor` | Solo **Vender** | Cobrar ventas |
+| Perfil | Quién | Ve | Puede |
+|---|---|---|---|
+| `maestro` | SAVA Software | Todo el panel + **Bitácora** | Lo del administrador y auditar quién cambió qué |
+| `admin` | Dueño del negocio | Todo el panel, incluida **Usuarios** | Vender, inventario, anular, caja, reportes, ajustes, crear trabajadores |
+| `vendedor` | Trabajadores | Solo **Vender** | Cobrar ventas |
 
-1. En la carpeta del programa: `python tools/crear_usuario.py`. Pide usuario, nombre, perfil y clave
-   (mínimo 8 caracteres; no se ve al escribir) e imprime un bloque `[USUARIOS.<usuario>]`.
-2. Streamlit Community Cloud → la app → *Settings* → *Secrets*: pegar un bloque por persona. Debe haber
-   al menos un `admin`. Guardar; la app toma los cambios sola.
-3. Para quitarle el acceso a alguien, borrar su bloque. Para cambiar una clave, generar el bloque de nuevo.
+**Los trabajadores los crea el administrador dentro del programa** (menú *Usuarios*): nombre, usuario,
+perfil y clave. La clave se guarda solo como huella PBKDF2 en la hoja `usuarios` de la base; nadie puede
+leerla, solo cambiarla. Desactivar a alguien le cierra la sesión de inmediato; nunca se borra, para que la
+bitácora siga diciendo quién hizo cada cosa.
 
-Mientras no exista ningún usuario `admin` en `USUARIOS`, el programa sigue pidiendo solo `APP_PASSWORD`
-(perfil administrador). Si la lista tiene errores, el administrador los ve en la barra lateral.
+**El maestro de SAVA va en los secrets** (no se puede crear ni quitar desde el programa):
+
+1. En la carpeta del programa: `python tools/crear_usuario.py`, perfil `maestro`. Imprime un bloque
+   `[USUARIOS.<usuario>]` con la clave en huella.
+2. Streamlit Community Cloud → la app → *Settings* → *Secrets*: pegar el bloque. Guardar.
+
+Mientras no exista ningún `admin` ni `maestro` (en los secrets o creado en el programa), se entra con
+`APP_PASSWORD` (perfil administrador). Desde ahí el dueño crea primero su propio usuario administrador
+y luego el de cada trabajador; a partir de ese momento se entra con usuario y clave. Si un usuario está en
+los secrets y en el programa, valen los secrets.
+
+La hoja `bitacora` guarda los últimos 5.000 cambios hechos con sesión iniciada (quién, cuándo y qué), y
+los ingresos al programa. *Cargar datos de demostración* y *Empezar con datos reales* no borran usuarios
+ni bitácora.
 
 ## Lo que se ve de Streamlit
 

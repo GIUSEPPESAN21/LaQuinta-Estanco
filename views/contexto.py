@@ -22,6 +22,9 @@ class Ctx:
     en_la_nube: bool
     # Perfil de quien inició sesión. Por defecto el de menos permisos; app.py lo fija tras el acceso.
     rol: str = VENDEDOR
+    usuario: str = ""
+    # Usuarios de los secrets: no se pueden repetir al crear usuarios desde el programa.
+    reservados: frozenset[str] = frozenset()
 
     @property
     def es_demo(self) -> bool:

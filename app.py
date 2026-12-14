@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import streamlit as st
 
-from core import auth, permisos
-from views import ajustes, caja, inicio, inventario, reportes, vender, ventas
+from core import auditoria, auth, permisos, schema
+from core.storage import ConflictoError
+from views import ajustes, caja, inicio, inventario, reportes, usuarios, vender, ventas
 from views.contexto import estado_guardado, hay_nube, obtener_ctx, secreto, secreto_tabla
 from views.ui import encabezado, estilos, sello_sava
 
@@ -20,51 +21,70 @@ def _directorio_demo() -> auth.Directorio:
     """Usuarios de prueba del modo demostración (sin base en la nube): uno por perfil."""
     huella = auth.hash_clave(CLAVE_DEMO, iteraciones=1_000)
     return auth.cargar_usuarios({
+        "maestro": {"nombre": "SAVA (demo)", "rol": permisos.MAESTRO, "clave": huella},
         "admin": {"nombre": "Administrador (demo)", "rol": permisos.ADMIN, "clave": huella},
         "vendedor": {"nombre": "Vendedor (demo)", "rol": permisos.VENDEDOR, "clave": huella},
     })
 
 
-def _directorio() -> auth.Directorio:
+def _directorio(ctx) -> auth.Directorio:
+    """Usuarios de los secrets (maestro, admin) + los que el administrador creó en el programa."""
     tabla = secreto_tabla("USUARIOS")
     if tabla is None and not secreto("APP_PASSWORD") and not hay_nube():
-        return _directorio_demo()
-    return auth.cargar_usuarios(tabla)
+        base = _directorio_demo()
+    else:
+        base = auth.cargar_usuarios(tabla)
+    filas = ctx.store.tabla(schema.USUARIOS).to_dict("records")
+    return auth.combinar(base, filas)
 
 
-def _entrar(usuario: auth.Usuario) -> None:
+def _actor() -> tuple[str, str] | None:
+    u = st.session_state.get("usuario")
+    return (u.usuario, u.rol) if u is not None else None
+
+
+auditoria.registrar_proveedor(_actor)
+
+
+def _entrar(ctx, usuario: auth.Usuario, clave_unica: bool = False) -> None:
     st.session_state["autenticado"] = True
     st.session_state["usuario"] = usuario
+    st.session_state["clave_unica"] = clave_unica
     st.session_state["intentos_fallidos"] = 0
+    try:
+        with ctx.store.transaction("Inició sesión"):
+            pass  # solo deja la fila en la bitácora
+    except (ConflictoError, ValueError):
+        pass
     st.rerun()
 
 
-def _login(nombre: str) -> None:
+def _login(ctx, nombre: str) -> None:
     _, centro, _ = st.columns([1, 1.3, 1])
     with centro:
         st.write("")
         encabezado(nombre, "Inventario y ventas · SAVA Stock")
-        directorio = _directorio()
+        directorio = _directorio(ctx)
         if directorio.activo:
-            _login_usuarios(directorio)
+            _login_usuarios(ctx, directorio)
         else:
-            _login_clave_unica(nombre)
+            _login_clave_unica(ctx, nombre)
 
 
-def _login_usuarios(directorio: auth.Directorio) -> None:
+def _login_usuarios(ctx, directorio: auth.Directorio) -> None:
     if not hay_nube() and secreto_tabla("USUARIOS") is None:
-        st.info(f"Modo demostración. Usuario **admin** o **vendedor**, clave **{CLAVE_DEMO}**")
+        st.info(f"Modo demostración. Usuario **maestro**, **admin** o **vendedor**, clave **{CLAVE_DEMO}**")
     with st.form("login"):
         usuario = st.text_input("Usuario", autocomplete="username")
         clave = st.text_input("Clave", type="password")
         if st.form_submit_button("Entrar", type="primary", width="stretch"):
             r = auth.iniciar_sesion(directorio, usuario, clave)
             if r.ok:
-                _entrar(r.usuario)
+                _entrar(ctx, r.usuario)
             st.error(r.motivo)
 
 
-def _login_clave_unica(nombre: str) -> None:
+def _login_clave_unica(ctx, nombre: str) -> None:
     """Acceso de siempre: una sola clave (`APP_PASSWORD`) con perfil administrador."""
     configurada = secreto("APP_PASSWORD")
     if not configurada:
@@ -78,7 +98,7 @@ def _login_clave_unica(nombre: str) -> None:
         clave = st.text_input("Clave", type="password")
         if st.form_submit_button("Entrar", type="primary", width="stretch"):
             if auth.clave_valida(clave, configurada):
-                _entrar(auth.usuario_unico(nombre))
+                _entrar(ctx, auth.usuario_unico(nombre), clave_unica=True)
             st.session_state["intentos_fallidos"] = fallidos + 1
             st.error("Clave incorrecta.")
 
@@ -88,15 +108,18 @@ def main() -> None:
     nombre = ctx.cfg.get("negocio.nombre", "Estanco La Quinta")
     usuario: auth.Usuario | None = st.session_state.get("usuario")
     if not st.session_state.get("autenticado") or usuario is None:
-        _login(nombre)
+        _login(ctx, nombre)
         return
-    directorio = _directorio()
-    if directorio.activo and directorio.usuarios.get(usuario.usuario, (None,))[0] != usuario:
-        # Le quitaron el acceso o le cambiaron el perfil en los secrets: vuelve a entrar.
+    directorio = _directorio(ctx)
+    vigente = directorio.usuarios.get(usuario.usuario, (None,))[0] == usuario
+    if directorio.activo and not vigente and not st.session_state.get("clave_unica"):
+        # Le quitaron el acceso, lo desactivaron o le cambiaron el perfil: vuelve a entrar.
         st.session_state.clear()
-        _login(nombre)
+        _login(ctx, nombre)
         return
     ctx.rol = usuario.rol
+    ctx.usuario = usuario.usuario
+    ctx.reservados = frozenset(auth.cargar_usuarios(secreto_tabla("USUARIOS")).usuarios)
 
     st.logo("assets/logo.svg", size="large", icon_image="assets/icono.svg")
     with st.sidebar:
@@ -104,7 +127,7 @@ def main() -> None:
         st.caption(f":material/person: {usuario.nombre} · {permisos.nombre_rol(usuario.rol)}")
         errores = directorio.errores
         if errores and permisos.puede(usuario.rol, permisos.CONFIGURAR_NEGOCIO):
-            st.warning("Revise la lista de usuarios en los secrets:\n\n" + "\n".join(f"- {e}" for e in errores))
+            st.warning("Revise la lista de usuarios:\n\n" + "\n".join(f"- {e}" for e in errores))
         if ctx.es_demo:
             st.warning("Datos de demostración", icon=":material/science:")
         if not ctx.en_la_nube:
@@ -118,6 +141,7 @@ def main() -> None:
         "ventas": (lambda: ventas.render(ctx), "Ventas", ":material/receipt_long:"),
         "caja": (lambda: caja.render(ctx), "Cuadre de caja", ":material/payments:"),
         "reportes": (lambda: reportes.render(ctx), "Reportes e IA", ":material/insights:"),
+        "usuarios": (lambda: usuarios.render(ctx), "Usuarios", ":material/group:"),
         "ajustes": (lambda: ajustes.render(ctx), "Ajustes", ":material/settings:"),
     }
     # Solo se registran las pantallas del perfil: las demás no existen para él, ni por enlace directo.

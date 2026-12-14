@@ -27,7 +27,7 @@ from typing import Protocol
 import pandas as pd
 import requests
 
-from core import schema
+from core import auditoria, schema
 from core.timeutil import now_utc, to_iso_utc
 
 GITHUB_API = "https://api.github.com"
@@ -331,6 +331,7 @@ class Store:
                 raise ConflictoError("La base cambió fuera del programa. Resuélvalo en Ajustes antes de seguir.")
             tx = Transaccion(self._asegurar())
             yield tx
+            auditoria.anotar(tx, mensaje)
             nuevas = {n: _normalizar(n, df) for n, df in tx.tablas.items()}
             if self.segundo_plano:
                 self._tablas = nuevas
