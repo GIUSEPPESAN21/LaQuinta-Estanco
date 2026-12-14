@@ -137,10 +137,11 @@ def _tarjeta(p, disponible: int, clave: str) -> None:
         lineas.append(f":{color}[hay {disponible}]")
         st.markdown("  \n".join(lineas))
         if upp > 1:
-            b1, b2 = st.columns(2, gap="small")
-            b1.button("+1", key=f"u_{clave}", on_click=_agregar, args=(p["sku"], "unidad"),
+            # Fila horizontal (no columnas) para que en celular los dos botones sigan lado a lado.
+            fila = st.container(horizontal=True, gap="small", wrap=False)
+            fila.button("+1", key=f"u_{clave}", on_click=_agregar, args=(p["sku"], "unidad"),
                       disabled=disponible <= 0, width="stretch", help="Agregar 1 unidad")
-            b2.button(f"×{upp}", key=f"p_{clave}", on_click=_agregar, args=(p["sku"], "paquete"),
+            fila.button(f"×{upp}", key=f"p_{clave}", on_click=_agregar, args=(p["sku"], "paquete"),
                       disabled=disponible < upp, width="stretch", type="primary",
                       help=f"Agregar el paquete completo de {upp}")
         else:
@@ -184,6 +185,7 @@ def _pantalla(ctx: Ctx) -> None:
             args=(activos,),
             icon=":material/barcode_scanner:",
         )
+        _resumen_cuenta(activos)
         aviso = st.session_state.pop("aviso_escaner", None)
         if aviso:
             st.toast(aviso, icon=":material/check:")
@@ -206,6 +208,21 @@ def _pantalla(ctx: Ctx) -> None:
             _cuenta(ctx, activos)
 
 
+def _resumen_cuenta(activos) -> None:
+    """En celular la cuenta queda debajo de los productos: este aviso muestra el total y lleva hasta ella."""
+    carro = _carrito()
+    if not carro:
+        return
+    try:
+        subtotal = sum(linea.total_linea for linea in cotizar(activos, [ItemCarrito(**it) for it in carro]))
+    except VentaError:
+        return
+    unidades = sum(it["cantidad"] for it in carro)
+    with st.container(key="resumen_cuenta", horizontal=True, vertical_alignment="center"):
+        st.markdown(f"**Cuenta: {cop(subtotal)}** · {unidades} en la cuenta", width="stretch")
+        st.markdown("[Ir a cobrar ↓](#cuenta)", text_alignment="right")
+
+
 def render(ctx: Ctx) -> None:
     encabezado("Vender", "Escanee o toque un producto · unidad o paquete")
     _pantalla(ctx)
@@ -213,7 +230,7 @@ def render(ctx: Ctx) -> None:
 
 def _cuenta(ctx: Ctx, activos) -> None:
     carro = _carrito()
-    st.subheader("Cuenta", anchor=False)
+    st.subheader("Cuenta", anchor="cuenta")
     if not carro:
         st.info("Escanee un producto o toque **+1** (unidad) o **×6 / ×30** (paquete) en las tarjetas.", icon=":material/shopping_cart:")
         return
@@ -227,13 +244,13 @@ def _cuenta(ctx: Ctx, activos) -> None:
     for k, linea in enumerate(lineas):
         unidad = f"paq. ×{linea.unidades // linea.cantidad}" if linea.modo == "paquete" else "und."
         st.markdown(f"**{linea.nombre}**  \n{linea.cantidad} {unidad} × {cop(linea.precio_unitario)}")
-        b1, b2, b3, tot = st.columns([1, 1, 1, 2.4], gap="small", vertical_alignment="center")
-        tot.markdown(f"<div style='text-align:right;font-weight:700'>{cop(linea.total_linea)}</div>",
-                     unsafe_allow_html=True)
-        b1.button("", icon=":material/remove:", key=f"menos_{k}", on_click=_cambiar, args=(k, -1),
-                  disabled=linea.cantidad <= 1, help="Una menos")
-        b2.button("", icon=":material/add:", key=f"mas_{k}", on_click=_cambiar, args=(k, 1), help="Una más")
-        b3.button("", icon=":material/delete:", key=f"del_{k}", on_click=_quitar, args=(k,), help="Quitar")
+        # Fila horizontal: en celular los botones − + y quitar no se apilan uno debajo del otro.
+        fila = st.container(horizontal=True, gap="small", wrap=False, vertical_alignment="center")
+        fila.button("", icon=":material/remove:", key=f"menos_{k}", on_click=_cambiar, args=(k, -1),
+                    disabled=linea.cantidad <= 1, help="Una menos")
+        fila.button("", icon=":material/add:", key=f"mas_{k}", on_click=_cambiar, args=(k, 1), help="Una más")
+        fila.button("", icon=":material/delete:", key=f"del_{k}", on_click=_quitar, args=(k,), help="Quitar")
+        fila.markdown(f"**{cop(linea.total_linea)}**", width="stretch", text_alignment="right")
 
     faltan = faltantes(lineas, stock(ctx))
     for nombre, pide, hay in faltan.values():

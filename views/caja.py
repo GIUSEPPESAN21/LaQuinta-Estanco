@@ -7,7 +7,7 @@ from core import caja, schema
 from core.money import DineroInvalidoError, parse_pesos
 from core.timeutil import local_date, now_utc
 from views.contexto import Ctx, con_pesos, cop, ejecutar
-from views.ui import encabezado
+from views.ui import encabezado, fila_metricas
 
 
 def render(ctx: Ctx) -> None:
@@ -17,7 +17,7 @@ def render(ctx: Ctx) -> None:
     salidas = ctx.store.tabla(schema.SALIDAS_CAJA)
     r = caja.resumen_dia(ctx.store.tabla(schema.VENTAS), dia, salidas)
 
-    c1, c2, c3, c4 = st.columns(4)
+    c1 = c2 = c3 = c4 = fila_metricas("caja")
     c1.metric("Vendido en el día", cop(r.total), border=True)
     c2.metric("Ventas", r.num_ventas, border=True)
     c3.metric("Anuladas", r.anuladas, border=True)

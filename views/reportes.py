@@ -9,9 +9,9 @@ import streamlit as st
 from core import analisis, ia, reporte_pdf, schema
 from core.timeutil import hora_colombiana, local_date, now_utc
 from views.contexto import Ctx, con_pesos, cop, pedido, secreto
-from views.ui import encabezado
+from views.ui import encabezado, fila_metricas
 
-_DORADO = "#8C6A14"
+_AZUL = "#1D4ED8"
 _CFG = {"displayModeBar": False}
 
 
@@ -32,7 +32,7 @@ def _rango(hoy: date) -> tuple[date, date] | None:
 
 def _barras(df, x, y, titulo, horizontal=False):
     fig = px.bar(df, x=y if horizontal else x, y=x if horizontal else y, orientation="h" if horizontal else "v",
-                 title=titulo, color_discrete_sequence=[_DORADO])
+                 title=titulo, color_discrete_sequence=[_AZUL])
     fig.update_layout(margin=dict(l=10, r=10, t=44, b=10), height=360, font=dict(size=15), xaxis_title=None, yaxis_title=None,
                       separators=",.")
     eje = fig.update_xaxes if horizontal else fig.update_yaxes
@@ -70,7 +70,7 @@ def render(ctx: Ctx) -> None:
 
     r = ctx.store.memo(f"reporte_{desde}_{hasta}", calcular)
     k = r["k"]
-    c = st.columns([1.35, 1.35, 1, 1])
+    c = [fila_metricas("reportes")] * 4
     c[0].metric("Ventas", cop(k.ventas), delta=f"{k.num_ventas} ventas · {k.unidades} unidades", delta_color="off",
                 delta_arrow="off", border=True)
     c[1].metric("Utilidad bruta", cop(k.utilidad_bruta), delta=f"margen {k.margen}", delta_color="off",

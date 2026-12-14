@@ -10,13 +10,18 @@ from pathlib import Path
 
 import streamlit as st
 
-DORADO = "#8C6A14"
-DORADO_CLARO = "#D4AF37"
-NEGRO = "#141414"
-CREMA = "#F7F2E4"
+AZUL = "#1D4ED8"
+AZUL_SUAVE = "#EEF3FF"
+TEXTO = "#1F2937"
+TEXTO_SUAVE = "#475569"
+BORDE = "#D5DCE6"
 
-# Contenido centrado con ancho máximo cómodo de leer, y un poco menos de
-# espacio vacío arriba. Botones y campos un poco más altos para tocar fácil.
+# La barra lateral ahora es blanca: el sello de SAVA va siempre con el logo oscuro.
+BARRA_LATERAL_OSCURA = False
+
+# Interfaz blanca: contenido centrado con ancho máximo cómodo de leer, letras fuertes
+# y botones bien marcados (azul lleno el principal, borde azul el secundario).
+# En celular (≤ 640 px) todo baja de tamaño y se aprovecha mejor el ancho.
 CSS = f"""
 <style>
 [data-testid='stMainBlockContainer'] {{
@@ -28,24 +33,74 @@ CSS = f"""
 [data-testid='stAppDeployButton'], [data-testid='stDecoration'] {{ display: none !important; }}
 [data-testid='stHeader'] {{ background: transparent; }}
 [data-testid='stMetric'] {{ background: #FFFFFF; }}
-[data-testid='stMetricLabel'] p {{ font-size: 1rem; color: #4A4A4A; }}
-[data-testid='stBaseButton-primary'], [data-testid='stBaseButton-secondary'] {{ min-height: 2.9rem; }}
+[data-testid='stMetricLabel'] p {{ font-size: 1rem; color: {TEXTO_SUAVE}; font-weight: 600; }}
+[data-testid='stMarkdownContainer'] strong {{ color: #111827; }}
+/* Botones: altos para tocar fácil y bien visibles sobre el fondo blanco. */
+[data-testid='stBaseButton-primary'], [data-testid='stBaseButton-secondary'],
+[data-testid='stBaseButton-primaryFormSubmit'], [data-testid='stBaseButton-secondaryFormSubmit'] {{
+  min-height: 2.9rem; font-weight: 700;
+}}
+[data-testid='stBaseButton-primary'], [data-testid='stBaseButton-primaryFormSubmit'] {{
+  box-shadow: 0 2px 6px rgba(29, 78, 216, .25);
+}}
+[data-testid='stBaseButton-secondary']:not(:disabled), [data-testid='stBaseButton-secondaryFormSubmit']:not(:disabled) {{
+  border: 1.5px solid {AZUL}; color: {AZUL}; background: #FFFFFF;
+}}
+[data-testid='stBaseButton-secondary']:not(:disabled):hover {{ background: {AZUL_SUAVE}; }}
 [data-testid='stTextInputRootElement'] input {{ font-size: 1.05rem; }}
-[data-testid='stSidebarNav'] a span {{ font-size: 1.05rem; }}
+[data-testid='stSidebarNav'] a span {{ font-size: 1.05rem; font-weight: 600; }}
+[data-testid='stSidebarNav'] a[aria-current='page'] {{ background: {AZUL_SUAVE}; }}
+[data-testid='stSidebarNav'] a[aria-current='page'] span {{ color: {AZUL}; }}
 /* Tarjetas de Vender: rejilla que llena la fila (2 por fila en portátil, 3 en monitor grande). */
 [data-testid='stLayoutWrapper']:has(> [class*='st-key-tarjeta_']) {{
   flex: 1 1 210px !important; min-width: 210px; max-width: 360px;
 }}
-.lq-cabecera {{
-  background: {NEGRO}; color: #F5E6B8; border-radius: 16px; padding: 1.1rem 1.5rem;
-  margin: 0 0 1.2rem 0; display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-  border-bottom: 4px solid {DORADO_CLARO};
+/* Resumen de la cuenta arriba de los productos: solo en celular, donde la cuenta queda abajo. */
+.st-key-resumen_cuenta {{ display: none; }}
+/* Filas de indicadores (fila_metricas): se reparten el ancho y bajan de renglón si no caben. */
+[class*='st-key-metricas_'] > [data-testid='stElementContainer'] {{
+  flex: 1 1 10rem !important; min-width: 10rem;
 }}
-.lq-cabecera h1 {{ color: #FFFFFF; font-size: 2rem; margin: 0; padding: 0; line-height: 1.15; }}
-.lq-cabecera .lq-sub {{ color: {DORADO_CLARO}; font-size: 1rem; margin-top: .25rem; }}
+.lq-cabecera {{
+  background: #FFFFFF; color: {TEXTO}; border: 1px solid {BORDE}; border-left: 6px solid {AZUL};
+  border-radius: 14px; padding: 1rem 1.4rem; margin: 0 0 1.2rem 0;
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .06);
+}}
+.lq-cabecera h1 {{ color: #111827; font-size: 2rem; margin: 0; padding: 0; line-height: 1.15; }}
+.lq-cabecera .lq-sub {{ color: {TEXTO_SUAVE}; font-size: 1rem; margin-top: .25rem; }}
 .lq-cabecera .lq-chip {{
-  border: 1px solid {DORADO_CLARO}; color: {DORADO_CLARO}; border-radius: 999px; padding: .3rem .9rem;
-  font-size: .95rem; white-space: nowrap;
+  background: {AZUL_SUAVE}; color: {AZUL}; border-radius: 999px; padding: .3rem .9rem;
+  font-size: .95rem; font-weight: 600; white-space: nowrap;
+}}
+/* ---------- Celular ---------- */
+@media (max-width: 640px) {{
+  html {{ font-size: 15px !important; }}
+  [data-testid='stMainBlockContainer'] {{
+    padding-left: .8rem !important; padding-right: .8rem !important; padding-top: 3.6rem; padding-bottom: 2rem;
+  }}
+  [data-testid='stMainBlockContainer'] [data-testid='stVerticalBlock'] {{ gap: .7rem; }}
+  [data-testid='stHeading'] h2 {{ font-size: 1.3rem; }}
+  [data-testid='stHeading'] h3 {{ font-size: 1.12rem; }}
+  [data-testid='stMetricValue'] {{ font-size: 1.4rem; }}
+  [class*='st-key-metricas_'] > [data-testid='stElementContainer'] {{ flex-basis: 8.5rem !important; min-width: 8.5rem; }}
+  [data-testid='stMetricLabel'] p {{ font-size: .9rem; }}
+  [data-testid='stBaseButton-primary'], [data-testid='stBaseButton-secondary'],
+  [data-testid='stBaseButton-primaryFormSubmit'], [data-testid='stBaseButton-secondaryFormSubmit'] {{
+    min-height: 2.6rem;
+  }}
+  [data-testid='stTextInputRootElement'] input {{ font-size: 1rem; }}
+  .lq-cabecera {{ padding: .65rem .9rem; margin-bottom: .6rem; border-left-width: 5px; flex-wrap: wrap; gap: .35rem; }}
+  .lq-cabecera h1 {{ font-size: 1.4rem; }}
+  .lq-cabecera .lq-sub {{ font-size: .88rem; }}
+  .lq-cabecera .lq-chip {{ font-size: .8rem; padding: .15rem .6rem; }}
+  .st-key-resumen_cuenta {{
+    display: flex; background: {AZUL_SUAVE}; border: 1px solid #C7D5FB; border-radius: 12px; padding: .5rem .8rem;
+  }}
+  /* Tarjetas de Vender: dos por fila, sin desbordar. */
+  [data-testid='stLayoutWrapper']:has(> [class*='st-key-tarjeta_']) {{
+    flex: 1 1 calc(50% - .5rem) !important; min-width: 0; max-width: none;
+  }}
 }}
 </style>
 """
@@ -55,8 +110,13 @@ def estilos() -> None:
     st.html(CSS)
 
 
+def fila_metricas(clave: str):
+    """Fila de indicadores: en computador van todos en una fila; en celular se acomodan de a dos."""
+    return st.container(horizontal=True, gap="small", key=f"metricas_{clave}")
+
+
 def encabezado(titulo: str, subtitulo: str = "", etiqueta: str = "") -> None:
-    """Franja negra con borde dorado: título de la pantalla, subtítulo y una etiqueta opcional."""
+    """Franja blanca con borde azul: título de la pantalla, subtítulo y una etiqueta opcional."""
     sub = f"<div class='lq-sub'>{escape(subtitulo)}</div>" if subtitulo else ""
     chip = f"<div class='lq-chip'>{escape(etiqueta)}</div>" if etiqueta else ""
     st.html(f"<div class='lq-cabecera'><div><h1>{escape(titulo)}</h1>{sub}</div>{chip}</div>")
@@ -75,7 +135,8 @@ _RAIZ = Path(__file__).resolve().parent.parent / "assets"
 
 def sello_sava(fondo_oscuro: bool = True) -> None:
     """Sello pequeño de SAVA (logo + datos de contacto) para la barra lateral y Ajustes."""
-    logo = _RAIZ / ("sava-claro.png" if fondo_oscuro else "sava-oscuro.png")
+    oscuro = fondo_oscuro and BARRA_LATERAL_OSCURA
+    logo = _RAIZ / ("sava-claro.png" if oscuro else "sava-oscuro.png")
     st.image(str(logo), width=96)
     st.caption(
         f"Desarrollado por **SAVA Software** · {SAVA['lema']} · {SAVA['zona']}  \n"

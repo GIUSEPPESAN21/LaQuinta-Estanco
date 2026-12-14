@@ -9,7 +9,7 @@ from core import schema
 from core.timeutil import local_date, now_utc
 from core.ventas import anular_venta, enlace_whatsapp, recibo_texto
 from views.contexto import Ctx, con_pesos, cop, ejecutar
-from views.ui import encabezado
+from views.ui import encabezado, fila_metricas
 
 
 def render(ctx: Ctx) -> None:
@@ -35,7 +35,7 @@ def render(ctx: Ctx) -> None:
     v = v.sort_values("id", ascending=False)
 
     activas = v[v["estado"] == "activa"]
-    m1, m2, m3 = st.columns(3)
+    m1 = m2 = m3 = fila_metricas("ventas")
     m1.metric("Total", cop(int(activas["total"].sum())), border=True)
     m2.metric("Ventas", len(activas), border=True)
     m3.metric("Descuentos", cop(int(activas["descuento"].sum())), border=True)

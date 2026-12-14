@@ -1,32 +1,34 @@
-# Marca de Estanco La Quinta: dorado, negro y blanco.
-# Dorado oscuro (#8C6A14) como primario para que el texto blanco de los
-# botones tenga contraste suficiente; el dorado claro (#D4AF37) solo va
-# sobre negro (barra lateral).
+# Interfaz blanca y limpia (dic-2026): fondo blanco, letra gris carbón fuerte y botones azules.
+# Azul #1D4ED8 como primario: el texto blanco de los botones tiene contraste 6,7:1 (AA).
+# Sin negros ni dorados.
 [theme]
 base = "light"
-primaryColor = "#8C6A14"
+primaryColor = "#1D4ED8"
 backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F7F2E4"
-textColor = "#141414"
-linkColor = "#8C6A14"
+secondaryBackgroundColor = "#F4F6FA"
+textColor = "#1F2937"
+linkColor = "#1D4ED8"
+borderColor = "#D5DCE6"
 baseRadius = "12px"
-buttonRadius = "12px"
-baseFontSize = 19
-headingFontSizes = ["2.2rem", "1.55rem", "1.3rem"]
+buttonRadius = "10px"
+baseFontSize = 18
+headingFontSizes = ["2rem", "1.45rem", "1.2rem"]
 headingFontWeights = [800, 700, 700]
 showWidgetBorder = true
-metricValueFontSize = "1.9rem"
+showSidebarBorder = true
+metricValueFontSize = "1.8rem"
 metricValueFontWeight = 700
-dataframeHeaderBackgroundColor = "#141414"
-dataframeHeaderTextColor = "#F5E6B8"
-chartCategoricalColors = ["#8C6A14", "#141414", "#D4AF37", "#6B6B6B", "#B89B5E", "#3D3D3D"]
+dataframeHeaderBackgroundColor = "#EEF3FF"
+dataframeHeaderTextColor = "#1E3A8A"
+chartCategoricalColors = ["#1D4ED8", "#0891B2", "#16A34A", "#7C3AED", "#64748B", "#E11D48"]
 
 [theme.sidebar]
-backgroundColor = "#141414"
-secondaryBackgroundColor = "#262626"
-textColor = "#F5E6B8"
-primaryColor = "#D4AF37"
-linkColor = "#D4AF37"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F6FA"
+textColor = "#1F2937"
+primaryColor = "#1D4ED8"
+linkColor = "#1D4ED8"
+borderColor = "#D5DCE6"
 
 [server]
 enableXsrfProtection = true

@@ -1,0 +1,53 @@
+name: Capturas
+# Capturas de pantalla (celular y computador) y tiempos de carga de main y de la rama del PR,
+# con los datos de demostración. Quedan en Actions → Artifacts y en la rama claude/capturas.
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  capturas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: despues
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: antes
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r despues/requirements.txt playwright==1.49.1
+      - run: python -m playwright install --with-deps chromium
+      - name: Arrancar las dos versiones en modo demostración
+        run: |
+          (cd antes && streamlit run app.py --server.headless true --server.port 8501 > ../antes.log 2>&1 &)
+          (cd despues && streamlit run app.py --server.headless true --server.port 8502 > ../despues.log 2>&1 &)
+          for p in 8501 8502; do
+            for i in $(seq 1 60); do curl -sf "http://localhost:$p/_stcore/health" && break; sleep 2; done
+          done
+      - run: python despues/tools/capturas.py http://localhost:8501 capturas/antes
+        continue-on-error: true
+      - run: python despues/tools/capturas.py http://localhost:8502 capturas/despues
+      - if: always()
+        run: cp antes.log despues.log capturas/ 2>/dev/null || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas
+          path: capturas
+          retention-days: 14
+      - name: Publicar las capturas en la rama claude/capturas
+        if: always()
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd capturas
+          git init -q -b claude/capturas
+          git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Capturas de ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:claude/capturas

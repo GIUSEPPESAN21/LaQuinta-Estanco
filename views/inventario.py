@@ -20,7 +20,7 @@ from core.inventario import (
 )
 from core.money import DineroInvalidoError, parse_pesos
 from views.contexto import Ctx, con_pesos, cop, ejecutar, inventario, pedido, stock
-from views.ui import encabezado
+from views.ui import encabezado, fila_metricas
 
 
 def _excel(df: pd.DataFrame, hoja: str) -> bytes:
@@ -74,7 +74,7 @@ def render(ctx: Ctx) -> None:
 
 def _existencias(ctx: Ctx) -> None:
     inv = inventario(ctx)
-    c1, c2, c3, c4 = st.columns([1, 1.4, 1, 1])
+    c1 = c2 = c3 = c4 = fila_metricas("inventario")
     c1.metric("Productos activos", len(inv), border=True)
     c2.metric("Valor del inventario (a costo)", cop(int(inv["valor_costo"].sum())), border=True)
     c3.metric("Bajo el mínimo", int((inv["estado"] == "Bajo mínimo").sum()), border=True)
