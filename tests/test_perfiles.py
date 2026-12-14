@@ -36,7 +36,7 @@ def _producto() -> ProductoNuevo:
 
 # ------------------------------------------------------------------ permisos
 def test_matriz_de_perfiles():
-    assert permisos.pantallas_permitidas(ADMIN) == ["hoy", "vender", "inventario", "ventas", "caja", "reportes",
+    assert permisos.pantallas_permitidas(ADMIN) == ["hoy", "vender", "inventario", "centro", "ventas", "caja", "reportes",
                                                     "usuarios", "ajustes"]
     assert permisos.pantallas_permitidas(VENDEDOR) == ["vender"]
     assert permisos.pantallas_permitidas("desconocido") == []

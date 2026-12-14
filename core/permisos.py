@@ -41,6 +41,7 @@ PANTALLAS: dict[str, str] = {
     "hoy": VER_METRICAS,
     "vender": VENDER,
     "inventario": GESTIONAR_INVENTARIO,
+    "centro": GESTIONAR_INVENTARIO,
     "ventas": ANULAR_VENTA,
     "caja": CUADRE_CAJA,
     "reportes": VER_METRICAS,

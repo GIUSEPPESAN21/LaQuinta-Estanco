@@ -247,3 +247,12 @@ def test_maestro_de_los_secrets_entra_y_ve_usuarios():
     _entrar(at, "sava", "sava-2026x")
     assert at.session_state["usuario"].rol == "maestro"
     assert any("Maestro SAVA" in c.value for c in at.sidebar.caption)
+
+
+def test_centro_de_inventario_abre_todas_las_pestanas():
+    at = AppTest.from_string(_PLANTILLA.format(modulo="centro").replace(
+        "en_la_nube=False)", "en_la_nube=False, rol='admin')"), default_timeout=90)
+    at.run()
+    assert not at.exception, at.exception
+    assert len(at.tabs) == 5
+    assert any(m.label == "Salud del inventario" for m in at.metric)
