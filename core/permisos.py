@@ -1,8 +1,8 @@
 """Perfiles de acceso (maestro SAVA, administrador y vendedor) y lo que cada uno puede hacer.
 
-El perfil **maestro** es de SAVA Software: hace todo lo del administrador, ve la bitácora de
-cambios para auditar y corregir fallas, y solo existe en los secrets (el negocio no puede crearlo
-ni quitarlo desde el programa).
+El perfil **maestro** es de SAVA Software y tiene exactamente los mismos permisos que el
+administrador (incluida la bitácora de cambios para auditar). Se crea desde la pantalla Usuarios,
+igual que cualquier otro usuario; solo cambia el nombre del perfil.
 
 El permiso se revalida dentro de cada función de `core/` que cambia datos:
 ocultar una pantalla o un botón no es control de acceso.
@@ -13,8 +13,8 @@ MAESTRO = "maestro"
 ADMIN = "admin"
 VENDEDOR = "vendedor"
 ROLES: tuple[str, ...] = (MAESTRO, ADMIN, VENDEDOR)
-# Perfiles que se pueden crear desde el programa (el maestro solo vive en los secrets).
-ROLES_DEL_PROGRAMA: tuple[str, ...] = (ADMIN, VENDEDOR)
+# Perfiles que se pueden crear desde el programa (todos).
+ROLES_DEL_PROGRAMA: tuple[str, ...] = (MAESTRO, ADMIN, VENDEDOR)
 
 # Capacidades: acciones que cambian datos o muestran información del negocio.
 VENDER = "vender"
@@ -26,12 +26,13 @@ VER_METRICAS = "ver_metricas"
 GESTIONAR_USUARIOS = "gestionar_usuarios"
 VER_BITACORA = "ver_bitacora"
 
-_ADMIN = frozenset(
-    {VENDER, GESTIONAR_INVENTARIO, ANULAR_VENTA, CUADRE_CAJA, CONFIGURAR_NEGOCIO, VER_METRICAS, GESTIONAR_USUARIOS}
-)
+_ADMIN = frozenset({
+    VENDER, GESTIONAR_INVENTARIO, ANULAR_VENTA, CUADRE_CAJA, CONFIGURAR_NEGOCIO, VER_METRICAS,
+    GESTIONAR_USUARIOS, VER_BITACORA,
+})
 
 CAPACIDADES: dict[str, frozenset[str]] = {
-    MAESTRO: _ADMIN | {VER_BITACORA},
+    MAESTRO: _ADMIN,  # igual al administrador
     ADMIN: _ADMIN,
     VENDEDOR: frozenset({VENDER}),
 }

@@ -2,15 +2,15 @@
 
 Los usuarios vienen de dos lugares:
 
-- Los **secrets** de Streamlit (el maestro de SAVA y, si se quiere, el administrador):
+- Los **secrets** de Streamlit (opcional; lo normal es crear todos desde el programa):
 
     [USUARIOS.carlos]
     nombre = "Carlos Pérez"
     rol = "admin"            # "admin" o "vendedor"
     clave = "pbkdf2_sha256$600000$<sal>$<hash>"   # generada con tools/crear_usuario.py
 
-- La hoja `usuarios` de la base, donde el administrador crea a sus trabajadores desde la
-  pantalla Usuarios (`core/usuarios.py`). Si un usuario está en los dos lados, valen los secrets.
+- La hoja `usuarios` de la base, donde el administrador o el maestro crean a todos los usuarios
+  (maestro, administrador y vendedor) desde la pantalla Usuarios (`core/usuarios.py`). Si un usuario está en los dos lados, valen los secrets.
 
 La clave nunca se guarda en texto: solo su huella PBKDF2-SHA256 con sal propia.
 Sin la tabla `USUARIOS`, el programa sigue con la clave única `APP_PASSWORD` de siempre
@@ -150,8 +150,8 @@ def cargar_usuarios(tabla: Mapping | None) -> Directorio:
 def combinar(directorio: Directorio, filas: Iterable[Mapping]) -> Directorio:
     """Suma los usuarios activos de la hoja `usuarios` a los de los secrets (que mandan si se repiten).
 
-    Desde la base solo valen los perfiles administrador y vendedor con clave en huella: una fila
-    editada a mano con perfil maestro o clave en texto se ignora.
+    Desde la base valen los perfiles maestro, administrador y vendedor con clave en huella: una fila
+    editada a mano con un perfil inventado o la clave en texto se ignora.
     """
     usuarios = dict(directorio.usuarios)
     errores = list(directorio.errores)

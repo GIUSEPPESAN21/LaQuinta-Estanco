@@ -26,10 +26,11 @@ def _crear(store, usuario="ana", perfil=VENDEDOR, clave="ana-2026x", rol=ADMIN, 
                                   creado_por="dueno", ahora=AHORA, iteraciones=RAPIDO, **kw)
 
 
-def test_maestro_puede_todo_y_ve_bitacora():
-    assert permisos.puede(MAESTRO, permisos.VER_BITACORA)
-    assert not permisos.puede(ADMIN, permisos.VER_BITACORA)
-    assert permisos.CAPACIDADES[ADMIN] < permisos.CAPACIDADES[MAESTRO]
+def test_maestro_es_igual_al_administrador():
+    assert permisos.CAPACIDADES[MAESTRO] == permisos.CAPACIDADES[ADMIN]
+    assert permisos.pantallas_permitidas(MAESTRO) == permisos.pantallas_permitidas(ADMIN)
+    assert permisos.puede(ADMIN, permisos.VER_BITACORA) and permisos.puede(MAESTRO, permisos.VER_BITACORA)
+    assert not permisos.puede(VENDEDOR, permisos.VER_BITACORA)
     assert permisos.puede(ADMIN, permisos.GESTIONAR_USUARIOS)
     assert not permisos.puede(VENDEDOR, permisos.GESTIONAR_USUARIOS)
     assert "usuarios" in permisos.pantallas_permitidas(ADMIN)
@@ -52,7 +53,7 @@ def test_validaciones_al_crear(store):
     with pytest.raises(PermisoDenegadoError):
         _crear(store, rol=VENDEDOR)
     with pytest.raises(UsuarioError, match="Perfil no permitido"):
-        _crear(store, perfil=MAESTRO)  # el maestro solo vive en los secrets
+        _crear(store, perfil="dueño")
     with pytest.raises(UsuarioError, match="Usuario inválido"):
         _crear(store, "ana gómez")
     with pytest.raises(UsuarioError, match="al menos 8"):
@@ -93,14 +94,29 @@ def test_desactivar_quita_el_acceso_y_cambiar_clave(store):
         usuarios.activar(store, "ana", False, rol=VENDEDOR, actor="pepe")
 
 
-def test_secrets_mandan_y_la_base_no_crea_maestros(store):
+def test_maestro_se_crea_desde_el_programa_y_cierra_la_clave_unica(store):
+    vacio = auth.combinar(auth.cargar_usuarios({}), store.tabla(schema.USUARIOS).to_dict("records"))
+    assert not vacio.activo  # sin jefe creado: se entra con la clave única
+    assert _crear(store, "giuseppesan", perfil=MAESTRO, rol=ADMIN) == "giuseppesan"
+    d = auth.combinar(auth.cargar_usuarios({}), store.tabla(schema.USUARIOS).to_dict("records"))
+    assert d.activo and not d.errores  # desde ahora se entra con usuario y clave
+    r = auth.iniciar_sesion(d, "GiuseppeSan", "ana-2026x")
+    assert r.ok and r.usuario.rol == MAESTRO
+    # El maestro maneja usuarios igual que el administrador, sin poder tocarse a sí mismo.
+    _crear(store, "ana")
+    usuarios.cambiar_perfil(store, "ana", ADMIN, rol=MAESTRO, actor="giuseppesan")
+    with pytest.raises(UsuarioError, match="propio perfil"):
+        usuarios.cambiar_perfil(store, "giuseppesan", VENDEDOR, rol=MAESTRO, actor="giuseppesan")
+
+
+def test_secrets_mandan_y_la_base_no_acepta_perfiles_inventados(store):
     h = auth.hash_clave("sava-2026x", iteraciones=RAPIDO)
     secretos = auth.cargar_usuarios({"sava": {"nombre": "SAVA", "rol": MAESTRO, "clave": h}})
     assert secretos.activo and not secretos.errores
     with store.transaction("fila editada a mano") as tx:
         tx.agregar(schema.USUARIOS, [
             {"usuario": "sava", "nombre": "Impostor", "rol": VENDEDOR, "clave": h, "activo": 1},
-            {"usuario": "colado", "nombre": "Colado", "rol": MAESTRO, "clave": h, "activo": 1},
+            {"usuario": "colado", "nombre": "Colado", "rol": "superadmin", "clave": h, "activo": 1},
             {"usuario": "texto", "nombre": "Texto", "rol": VENDEDOR, "clave": "en-texto", "activo": 1},
         ])
     d = auth.combinar(secretos, store.tabla(schema.USUARIOS).to_dict("records"))

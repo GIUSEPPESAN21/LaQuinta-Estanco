@@ -8,13 +8,15 @@ quitar un usuario, escriba a SAVA.
 
 ## Usuarios (administrador)
 - Menú **Usuarios** → *Crear usuario*: nombre de la persona, usuario para entrar (ej. `ana.gomez`), perfil
-  (Vendedor o Administrador) y clave de al menos 8 caracteres, dos veces.
+  (Maestro SAVA, Administrador o Vendedor) y clave de al menos 8 caracteres, dos veces.
 - Cree primero **su propio** usuario administrador. Después, uno por cada trabajador: así cada venta y cada
-  cambio quedan a nombre de quien los hizo.
-- *Cambiar un usuario*: clave nueva, pasar de Vendedor a Administrador (o al revés) y Desactivar. Desactivar
-  saca a la persona del programa al momento; se puede volver a activar.
-- SAVA entra con un perfil **Maestro** para revisar la bitácora y corregir fallas; ese usuario no aparece en
-  la lista y no se puede quitar desde aquí.
+  cambio quedan a nombre de quien los hizo. En cuanto exista un administrador o un maestro, la clave única
+  deja de servir y todos entran con usuario y clave.
+- *Cambiar un usuario*: clave nueva, cambiar de perfil y Desactivar. Desactivar saca a la persona del
+  programa al momento; se puede volver a activar.
+- La pestaña **Bitácora** muestra quién cambió qué y cuándo.
+- SAVA tiene su propio usuario con perfil **Maestro SAVA**: puede lo mismo que el administrador y sirve para
+  dar soporte y corregir fallas.
 
 ## Vender
 1. Escanee el código de barras (se agrega 1 unidad sola) o escriba parte del nombre: «aguila lata», «antioqueño media».

@@ -3,7 +3,7 @@
 Cada trabajador entra con su usuario y su clave. La clave se guarda solo como huella
 PBKDF2-SHA256 (`core.auth.hash_clave`). El administrador crea, cambia la clave, cambia el
 perfil y desactiva; nunca borra, para que la bitácora siga diciendo quién hizo cada cosa.
-El perfil maestro (SAVA) no se crea aquí: vive en los secrets.
+Se crean aquí todos los perfiles: maestro (SAVA), administrador y vendedor.
 """
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def _validar_clave(clave: str, repetida: str) -> None:
 def _validar_perfil(perfil: str) -> str:
     perfil = (perfil or "").strip().lower()
     if perfil not in ROLES_DEL_PROGRAMA:
-        raise UsuarioError(f"Perfil no permitido: {nombre_rol(perfil)}. Use Administrador o Vendedor.")
+        raise UsuarioError(f"Perfil no permitido: {nombre_rol(perfil)}. Use Maestro SAVA, Administrador o Vendedor.")
     return perfil
 
 
