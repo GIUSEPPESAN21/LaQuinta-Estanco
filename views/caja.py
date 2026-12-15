@@ -224,7 +224,7 @@ def _revisar(ctx: Ctx, cerrados, ventas, salidas) -> None:
             st.caption("No hubo ventas en este turno.")
         filas(registros(del_turno), lambda v: Fila(
             f"V-{int(v['id'])} · {v['hora_local']}", " · ".join(x for x in (str(v["medio_pago"]),
-                                                                        str(v.get("usuario") or "")) if x),
+                                                                        str(v.get("vendedor") or "")) if x),
             cop(v["total"]), etiqueta=None if v["estado"] == "activa" else ("anulada", PELIGRO)),
             clave=f"ventas_turno_{int(t['id'])}", por_pagina=15)
     if not sal.empty:

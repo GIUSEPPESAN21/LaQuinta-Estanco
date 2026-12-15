@@ -170,7 +170,7 @@ def registrar_venta(
             "estado": "activa",
             "motivo_anulacion": "",
             "nota": limpiar(nota),
-            "usuario": limpiar(usuario, 60),
+            "vendedor": limpiar(usuario, 60),
             "turno_id": turno_id,
         }
         tx.agregar(schema.VENTAS, [venta])

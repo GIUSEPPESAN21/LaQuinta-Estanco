@@ -4,7 +4,7 @@
 - Nueva pantalla **Mi turno** (todos los perfiles): el vendedor abre el turno con la base del cajón, anota las
   salidas de efectivo de su turno y lo cierra escribiendo el efectivo que contó. Un turno que pasa de la
   medianoche no se parte en dos días.
-- Cada venta y cada salida guardan **quién la hizo** y **en qué turno** (columnas `usuario` y `turno_id`; las
+- Cada venta y cada salida guardan **quién la hizo** y **en qué turno** (columnas `vendedor` y `turno_id` en ventas, `usuario` y `turno_id` en salidas; las
   ventas anteriores quedan con turno 0).
 - Un solo cajón: solo puede haber un turno abierto a la vez. El administrador puede cerrar un turno que quedó
   abierto.

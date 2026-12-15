@@ -33,7 +33,7 @@ def test_turno_completo_de_un_vendedor(store_con_productos):
                                                                                        100000)
     v1 = _vender(s)  # $52.000 en efectivo
     v2 = _vender(s, "LQ-0001", "Nequi")  # $3.500 por Nequi
-    assert (v1["usuario"], v1["turno_id"], v2["turno_id"]) == ("ana", t["id"], t["id"])
+    assert (v1["vendedor"], v1["turno_id"], v2["turno_id"]) == ("ana", t["id"], t["id"])
     sal = caja.registrar_salida(s, 12000, "Compra para el local", "Hielo", ahora=AHORA, **ANA)
     assert (sal["turno_id"], sal["usuario"]) == (t["id"], "ana")
 
@@ -184,13 +184,13 @@ def test_libro_viejo_sin_turnos():
         for n in schema.SHEET_NAMES:
             if n == schema.TURNOS:
                 continue
-            cols = [c for c in schema.columnas(n) if c not in ("usuario", "turno_id")]
+            cols = [c for c in schema.columnas(n) if c not in ("usuario", "vendedor", "turno_id")]
             filas = [{c: 1 for c in cols}] if n == schema.VENTAS else []
             pd.DataFrame(filas, columns=cols).to_excel(xw, sheet_name=n, index=False)
     tablas = leer_libro(buf.getvalue())
     assert list(tablas[schema.TURNOS].columns) == schema.columnas(schema.TURNOS)
     assert tablas[schema.VENTAS]["turno_id"].tolist() == [0]
-    assert tablas[schema.VENTAS]["usuario"].tolist() == [""]
+    assert tablas[schema.VENTAS]["vendedor"].tolist() == [""]
 
 
 def test_venta_en_turno_ajeno_sin_obligatorio_queda_en_el_cajon(store_con_productos):

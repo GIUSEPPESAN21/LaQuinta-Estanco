@@ -66,8 +66,8 @@ COLUMNAS: dict[str, list[str]] = {
         "estado",
         "motivo_anulacion",
         "nota",
-        # Quién vendió y en qué turno de caja (0 = sin turno, p. ej. ventas anteriores a los turnos).
-        "usuario",
+        # Quién vendió (usuario) y en qué turno de caja (0 = sin turno, p. ej. ventas anteriores a los turnos).
+        "vendedor",
         "turno_id",
     ],
     VENTA_ITEMS: [
