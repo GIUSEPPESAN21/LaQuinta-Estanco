@@ -41,9 +41,12 @@ def test_salida_validaciones(store_con_productos):
         caja.registrar_salida(s, 1000, "Otro", "  ", ahora=AHORA, rol="admin")
     assert s.tabla(schema.SALIDAS_CAJA).empty
     from core.permisos import PermisoDenegadoError
+    from core.turnos import TurnoError
 
+    with pytest.raises(TurnoError, match="turno abierto"):  # el vendedor solo con su turno abierto
+        caja.registrar_salida(s, 1000, "Domicilio", ahora=AHORA, rol="vendedor", usuario="ana")
     with pytest.raises(PermisoDenegadoError):
-        caja.registrar_salida(s, 1000, "Domicilio", ahora=AHORA, rol="vendedor")
+        caja.registrar_salida(s, 1000, "Domicilio", ahora=AHORA, rol="desconocido")
 
 
 def test_dia_cerrado_bloquea_salidas_y_borrado(store_con_productos):

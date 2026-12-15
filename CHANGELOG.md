@@ -1,5 +1,22 @@
 # Cambios
 
+## 0.14.0 · 2026-12-15 · turno de caja del vendedor
+- Nueva pantalla **Mi turno** (todos los perfiles): el vendedor abre el turno con la base del cajón, anota las
+  salidas de efectivo de su turno y lo cierra escribiendo el efectivo que contó. Un turno que pasa de la
+  medianoche no se parte en dos días.
+- Cada venta y cada salida guardan **quién la hizo** y **en qué turno** (columnas `vendedor` y `turno_id` en ventas, `usuario` y `turno_id` en salidas; las
+  ventas anteriores quedan con turno 0).
+- Un solo cajón: solo puede haber un turno abierto a la vez. El administrador puede cerrar un turno que quedó
+  abierto.
+- **Cuadre de caja** tiene dos pestañas: *Turnos* (turno abierto en vivo, turnos cerrados en tarjetas con
+  «Cuadra / Sobran / Faltan» y «Por revisar», detalle con las ventas y salidas del turno y botón «Marcar como
+  revisado» con nota) y *Cierre del día* (el cuadre de siempre).
+- Reglas del turno (Cuadre de caja → Turnos → Reglas del turno): *el vendedor debe abrir su turno antes de
+  vender* (apagada por defecto) y *conteo a ciegas* (encendida: el vendedor no ve el efectivo esperado hasta
+  que cierra).
+- Un turno cerrado no cambia: no se le anulan ventas ni se le borran salidas. El cierre del día espera a que
+  se cierre el turno abierto de ese día.
+
 ## 0.13.0 · 2026-12-14 · tarjetas en lugar de tablas
 - Ninguna pantalla usa ya las tablas de Streamlit. Los productos, el pedido, la salud del inventario, los precios
   y los cierres de caja se ven en **tarjetas** con el dato principal grande y el estado en una etiqueta de color

@@ -15,6 +15,10 @@ DEFAULTS: dict[str, str] = {
     "recibo.mensaje": "¡Gracias por su compra! El exceso de alcohol es perjudicial para la salud.",
     "venta.verificar_edad": "si",
     "caja.base_inicial": "100000",
+    # "si": el vendedor no puede vender sin abrir su turno de caja.
+    "caja.turno_obligatorio": "no",
+    # "si": el vendedor cuenta el efectivo sin ver cuánto debería haber (lo ve al cerrar).
+    "caja.conteo_ciego": "si",
 }
 
 ETIQUETAS: dict[str, str] = {

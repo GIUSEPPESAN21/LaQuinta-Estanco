@@ -10,10 +10,10 @@ from datetime import timedelta
 
 import streamlit as st
 
-from core import analisis, schema
+from core import analisis, schema, turnos
 from core.inventario import asignar_codigo, buscar, etiqueta
 from core.money import DineroInvalidoError, parse_pesos
-from core.permisos import GESTIONAR_INVENTARIO, puede
+from core.permisos import CUADRE_CAJA, GESTIONAR_INVENTARIO, puede
 from core.storage import BaseNoDisponibleError, ConflictoError
 from core.timeutil import local_date, now_utc
 from core.ventas import (
@@ -225,7 +225,25 @@ def _resumen_cuenta(activos) -> None:
 
 def render(ctx: Ctx) -> None:
     encabezado("Vender", "Escanee o toque un producto · unidad o paquete")
+    if not _turno_listo(ctx):
+        return
     _pantalla(ctx)
+
+
+def _turno_listo(ctx: Ctx) -> bool:
+    """Con la regla «turno obligatorio», el vendedor no ve la pantalla de vender sin su turno abierto."""
+    if puede(ctx.rol, CUADRE_CAJA) or not turnos.ajuste(ctx.store.tabla(schema.CONFIG), "caja.turno_obligatorio"):
+        return True
+    tabla = ctx.store.tabla(schema.TURNOS)
+    if turnos.turno_de(tabla, ctx.usuario) is not None:
+        return True
+    otro = turnos.turno_abierto(tabla)
+    if otro is None:
+        st.warning("Abra su turno antes de vender: menú **Mi turno**, con la base del cajón.", icon=":material/schedule:")
+    else:
+        st.warning(f"La caja está en el turno de **{otro['nombre'] or otro['usuario']}**. Cuando lo cierre, abra el "
+                   "suyo en **Mi turno**.", icon=":material/lock_clock:")
+    return False
 
 
 def _cuenta(ctx: Ctx, activos) -> None:
@@ -298,7 +316,8 @@ def _cuenta(ctx: Ctx, activos) -> None:
                  disabled=medio is None or bool(faltan)):
         venta = ejecutar(
             lambda: registrar_venta(ctx.store, [ItemCarrito(**it) for it in carro], medio, descuento=descuento,
-                                    recibido=recibido, edad_verificada=edad, exigir_edad=exigir, rol=ctx.rol)
+                                    recibido=recibido, edad_verificada=edad, exigir_edad=exigir, rol=ctx.rol,
+                                    usuario=ctx.usuario)
         )
         if venta:
             st.session_state["ultima_venta"] = venta

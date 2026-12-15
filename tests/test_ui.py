@@ -75,7 +75,7 @@ def test_clave_unica_de_siempre_sigue_funcionando():
     assert at.session_state["usuario"].rol == "admin"
 
 
-@pytest.mark.parametrize("modulo", ["inicio", "vender", "inventario", "ventas", "caja", "reportes", "ajustes"])
+@pytest.mark.parametrize("modulo", ["inicio", "vender", "turno", "inventario", "ventas", "caja", "reportes", "ajustes"])
 def test_cada_pantalla_carga(modulo):
     _vista(modulo)
 
