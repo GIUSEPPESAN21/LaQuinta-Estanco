@@ -4,17 +4,28 @@
 Cada persona entra con su usuario y su clave. El **administrador** ve todo el panel. El **vendedor** ve
 **Vender**, **Mi turno** y **Mis ventas**: cobra ventas, abre y cierra su turno de caja y deja avisos, pero no cambia precios ni inventario, no anula ventas (las
 pide) y no ve reportes. Su nombre y
-perfil aparecen en la barra lateral. Después de 5 claves erradas, ese usuario espera 15 minutos. Para crear o
-quitar un usuario, escriba a SAVA.
+perfil aparecen en la barra lateral. Después de 5 claves erradas, ese usuario espera 15 minutos. Los usuarios los
+crea y los edita el administrador en el menú **Usuarios**.
 
 ## Usuarios (administrador)
-- Menú **Usuarios** → *Crear usuario*: nombre de la persona, usuario para entrar (ej. `ana.gomez`), perfil
-  (Maestro SAVA, Administrador o Vendedor) y clave de al menos 8 caracteres, dos veces.
+- Arriba ve cuántos usuarios hay activos, de administración, vendedores y desactivados.
+- **Buscar** encuentra a la persona mientras escribe: por nombre, usuario, teléfono, documento o cargo (no
+  importan tildes ni mayúsculas). Debajo puede filtrar por **Perfil** y por **Estado**.
+- **Nuevo usuario**: escriba el nombre y el programa le propone el usuario para entrar (ej. `ana.gomez`); puede
+  cambiarlo. Elija el perfil (Maestro SAVA, Administrador o Vendedor) y escriba la clave dos veces (mínimo 8
+  caracteres). La barra de **Seguridad de la clave** le dice si es muy fácil o segura. En *Datos de contacto*
+  puede poner cargo, teléfono, documento y correo (opcional).
 - Cree primero **su propio** usuario administrador. Después, uno por cada trabajador: así cada venta y cada
   cambio quedan a nombre de quien los hizo. En cuanto exista un administrador o un maestro, la clave única
   deja de servir y todos entran con usuario y clave.
-- *Cambiar un usuario*: clave nueva, cambiar de perfil y Desactivar. Desactivar saca a la persona del
-  programa al momento; se puede volver a activar.
+- **Editar** en la tarjeta de una persona abre una ventana con cuatro pestañas:
+  - *Datos*: nombre, cargo, teléfono, documento, correo y una nota. El usuario para entrar no cambia, para
+    que la bitácora siempre sepa quién hizo qué. Si corrige el nombre de alguien que está adentro, sigue
+    adentro y ve su nombre nuevo.
+  - *Clave*: clave nueva, dos veces, con la barra de seguridad. La anterior deja de servir al guardar.
+  - *Perfil y acceso*: cambiar de perfil, y Desactivar o Activar. Desactivar saca a la persona del programa
+    al momento; no se borra nada y se puede volver a activar. Nadie cambia su propio perfil ni se desactiva.
+  - *Actividad*: quién lo creó, cuántos cambios ha guardado y sus últimos cambios.
 - La pestaña **Bitácora** muestra quién cambió qué y cuándo.
 - SAVA tiene su propio usuario con perfil **Maestro SAVA**: puede lo mismo que el administrador y sirve para
   dar soporte y corregir fallas.

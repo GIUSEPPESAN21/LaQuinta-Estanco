@@ -100,6 +100,13 @@ CSS = f"""
 .lq-tj-datos dd {{ margin: 0; font-size: .95rem; color: {TEXTO}; font-weight: 600; overflow-wrap: anywhere; }}
 .lq-tj-nota {{ font-size: .8rem; color: {TEXTO_SUAVE}; border-top: 1px dashed {BORDE}; padding-top: .35rem; overflow-wrap: anywhere; }}
 .lq-tj-plana {{ border: 0; box-shadow: none; padding: 0; background: transparent; }}
+.lq-us {{ display: flex; gap: .75rem; align-items: flex-start; }}
+.lq-us > .lq-tj {{ flex: 1; min-width: 0; }}
+.lq-av {{ flex-shrink: 0; width: 2.7rem; height: 2.7rem; border-radius: 999px; display: flex; align-items: center;
+  justify-content: center; font-weight: 800; font-size: 1rem; color: #FFFFFF; background: #64748B; }}
+.lq-av-maestro {{ background: {AZUL}; }}
+.lq-av-admin {{ background: #0F766E; }}
+.lq-av-apagado {{ background: #CBD5E1; color: #475569; }}
 .lq-et {{ display: inline-block; border-radius: 999px; padding: .12rem .6rem; font-size: .78rem; font-weight: 700; white-space: nowrap; }}
 .lq-et-ok {{ background: #DCFCE7; color: #166534; }}
 .lq-et-aviso {{ background: #FEF3C7; color: #92400E; }}
