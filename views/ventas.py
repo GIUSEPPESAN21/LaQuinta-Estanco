@@ -7,8 +7,9 @@ import streamlit as st
 
 from core import schema
 from core.timeutil import local_date, now_utc
-from core.ventas import anular_venta, enlace_whatsapp, recibo_texto
+from core.ventas import anular_venta
 from views.contexto import Ctx, cop, ejecutar
+from views.recibo import botones_recibo
 from views.tarjetas import AVISO, INFO, NEUTRO, PELIGRO, Fila, Tarjeta, fecha_corta, filas, html_tarjeta, registros
 from views.ui import encabezado, fila_metricas
 
@@ -91,8 +92,7 @@ def _detalle(ctx: Ctx, venta: dict) -> None:
     items = items[items["venta_id"] == venta["id"]]
     st.markdown(html_venta(venta), unsafe_allow_html=True)
     filas(registros(items), _fila_item)
-    texto = recibo_texto(venta, items, ctx.cfg)
-    st.link_button("Reenviar recibo por WhatsApp", enlace_whatsapp(texto), icon=":material/send:", width="stretch")
+    botones_recibo(venta, items, ctx.cfg, clave="ventas")
     if venta["estado"] == "anulada":
         st.error(f"Anulada. Motivo: {venta['motivo_anulacion']}")
         return

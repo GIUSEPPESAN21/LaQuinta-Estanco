@@ -30,7 +30,7 @@ from views.tarjetas import (
     tono,
     unidades,
 )
-from views.ui import AZUL, encabezado
+from views.ui import AZUL, encabezado, fila_metricas
 
 PESTANAS = ["Salud del inventario", "Kardex", "Precios por categoría", "Pedido al proveedor"]
 _CFG = {"displayModeBar": False}
@@ -78,7 +78,7 @@ def _salud(ctx: Ctx) -> None:
     salud = ctx.store.memo(f"salud_{hoy}_{dias}", lambda: centro.salud_inventario(
         ctx.store.tabla(schema.PRODUCTOS), ctx.store.tabla(schema.MOVIMIENTOS), hoy, dias))
     r = centro.resumen_salud(salud)
-    c = st.columns(4)
+    c = [fila_metricas("centro_salud")] * 4
     c[0].metric("Salud del inventario", f"{r.puntaje} / 100", border=True,
                 help="Baja con agotados, productos por agotarse, sobrestock y márgenes bajos.")
     c[1].metric("Plata en bodega (a costo)", cop(r.valor_costo), border=True)
@@ -86,7 +86,7 @@ def _salud(ctx: Ctx) -> None:
                 help=f"Ganancia que queda en bodega: {cop(r.utilidad_potencial)}")
     c[3].metric("Le alcanza (mediana)", f"{r.cobertura_mediana} días" if r.cobertura_mediana is not None else "—",
                 border=True, help="La mitad de los productos que se venden alcanza para menos días que esto.")
-    a = st.columns(4)
+    a = [fila_metricas("centro_alertas")] * 4
     a[0].metric("Agotados", r.agotados, border=True)
     a[1].metric(f"Se agotan en {centro.DIAS_RIESGO} días o menos", r.en_riesgo, border=True)
     a[2].metric("Sobrestock", r.sobrestock, border=True,
@@ -150,7 +150,7 @@ def _kardex(ctx: Ctx) -> None:
     if k.empty:
         st.info("Este producto todavía no tiene movimientos.")
         return
-    c = st.columns(4)
+    c = [fila_metricas("centro_kardex")] * 4
     c[0].metric("Saldo actual", int(k["saldo"].iloc[-1]), border=True)
     c[1].metric("Entradas", int(k["entrada"].sum()), border=True)
     c[2].metric("Salidas", int(k["salida"].sum()), border=True)
@@ -192,7 +192,7 @@ def _precios(ctx: Ctx) -> None:
         return
     cambian = plan[plan["precio_nuevo"] != plan["precio_actual"]]
     bajo = plan[plan["margen_nuevo"] < centro.MARGEN_BAJO_PCT]
-    c = st.columns(3)
+    c = [fila_metricas("centro_precios")] * 3
     c[0].metric("Productos que cambian", len(cambian), border=True)
     c[1].metric("Margen promedio antes", f"{round(plan['margen_actual'].mean())} %", border=True)
     c[2].metric("Margen promedio después", f"{round(plan['margen_nuevo'].mean())} %",

@@ -12,7 +12,7 @@ Buga, Valle del Cauca), hecho por **SAVA Software** con el plan
 | Pantalla | Para qué sirve |
 |---|---|
 | **Hoy** | Ventas del día frente al mismo día de la semana pasada, efectivo, alertas de stock y qué pedir. |
-| **Vender** | Venta rápida con lector de código de barras o búsqueda, por unidad o por paquete (six-pack, canasta), descuento, efectivo con cambio, Nequi, Daviplata, transferencia o datáfono, confirmación de mayoría de edad y recibo por WhatsApp. |
+| **Vender** | Venta rápida con lector de código de barras o búsqueda, por unidad o por paquete (six-pack, canasta), descuento, efectivo con cambio, Nequi, Daviplata, transferencia o datáfono, confirmación de mayoría de edad y recibo en imagen para WhatsApp. |
 | **Inventario** | Existencias con estado (OK, bajo mínimo, agotado), pedido sugerido, entradas de mercancía con costo promedio, ajustes por conteo, crear y editar productos, y carga masiva desde Excel con el catálogo base de un estanco. |
 | **Ventas** | Historial por fechas y medio de pago, detalle, reenvío del recibo y anulación con motivo (devuelve el stock). |
 | **Cuadre de caja** | Cierre diario: base + ventas en efectivo frente a lo contado, con historial. |
@@ -31,6 +31,7 @@ core/           # lógica de negocio pura y probada, sin Streamlit
   schema.py     # hojas y columnas de la base
   inventario.py # productos, stock = Σ movimientos, entradas, ajustes, pedido sugerido
   ventas.py     # venta por unidad o paquete, anulación, recibo
+  recibo_png.py # recibo de venta en imagen PNG para WhatsApp
   caja.py       # cuadre de caja diario
   analisis.py   # indicadores y resumen local
   ia.py         # resumen con Gemini (opcional)

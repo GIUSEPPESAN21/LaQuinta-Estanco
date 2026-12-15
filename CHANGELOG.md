@@ -1,5 +1,34 @@
 # Cambios
 
+## 1.4.0 · 2026-12-15 · todo centrado, mismas medidas y recibo en imagen
+- **Logo de SAVA completo y nítido**: el archivo anterior venía recortado (se cortaban el ala del colibrí y la
+  última A). Ahora es el logo original completo en alta resolución, más grande en la barra lateral y en
+  «Acerca de SAVA», y también va al pie del recibo en imagen.
+- **Sin el lema «Software + IA para pymes»**: se quitó del pie de cada pantalla y de «Acerca de SAVA», sin
+  reemplazarlo por otro.
+- **Recibo en imagen (PNG) para WhatsApp**, pedido por el cliente: comprobante de venta con el nombre, la
+  dirección, la ciudad, el NIT y el WhatsApp del negocio (los que estén en Ajustes), número V-…, fecha y hora,
+  quién atendió, forma de pago, detalle con cantidad, valor unitario y total, subtotal, descuento, TOTAL,
+  recibido y cambio, y el mensaje del pie, con el logo de SAVA al final. Dice «Documento no válido como factura electrónica» (SAVA no emite
+  factura DIAN). Las ventas anuladas salen con sello rojo «ANULADA». Al terminar una venta se ve la imagen y el
+  botón **Descargar recibo en imagen**; también en el detalle de Ventas y de Mis ventas. El botón verde abre
+  WhatsApp con el resumen; la imagen se adjunta en ese chat (un navegador no puede adjuntarla solo).
+  Se dibuja en `core/recibo_png.py` con las mismas letras de la app; no cambia la base.
+- **Encabezado de cada pantalla centrado**: título, subtítulo y etiqueta al centro, con la franja azul arriba.
+- **Títulos de sección, notas cortas y pestañas al centro** en todas las pantallas (Hoy, Vender, Inventario,
+  Centro de inventario, Ventas, Novedades, Cuadre de caja, Reportes, Usuarios, Ajustes).
+- **Indicadores iguales**: cada fila de cifras es una rejilla de columnas del mismo ancho y del mismo alto, con
+  el título y la cifra centrados. Ya no se cortan con «…» (antes: «Valor del inventario (a…», «$ 38.255…»).
+  Centro de inventario (Salud, Kardex, Precios) y Conteo usan la misma fila de indicadores que el resto.
+- **Tarjetas con botones** (Vender, Ventas, Mis ventas, Novedades, Usuarios, Conteo): rejilla de columnas
+  iguales; todas las tarjetas de una fila miden lo mismo y los botones quedan abajo, alineados. Si la última
+  fila queda incompleta, sus tarjetas conservan el mismo ancho que las demás. En Vender el texto de cada
+  producto va centrado.
+- **Botones sueltos** (Descargar en Excel, Descargar informe en PDF, Abrir turno, Guardar…) al centro y con el
+  mismo ancho mínimo. Los selectores de periodo (Reportes, Centro de inventario) también van al centro.
+- Solo cambia la presentación (CSS de `views/ui.py`): no cambia ningún cálculo ni la base, y la rapidez de
+  1.3.0 se mantiene (no se agregan recargas ni elementos).
+
 ## 1.3.0 · 2026-12-15 · programa más limpio, más rápido y con letra nueva
 - **Letra nueva**: Inter para todo el texto y Poppins para los títulos, servidas desde el mismo programa
   (`static/fuentes/`, licencia SIL OFL), sin depender de Google. Las cifras usan dígitos del mismo ancho,

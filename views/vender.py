@@ -20,12 +20,11 @@ from core.ventas import (
     ItemCarrito,
     VentaError,
     cotizar,
-    enlace_whatsapp,
     faltantes,
-    recibo_texto,
     registrar_venta,
 )
 from views.contexto import Ctx, cop, ejecutar, productos_activos, stock
+from views.recibo import botones_recibo, png_recibo
 from views.ui import encabezado
 
 _CARRO = "carrito"
@@ -152,7 +151,7 @@ def _tarjeta(p, disponible: int, clave: str) -> None:
 def _ultimo_recibo(ctx: Ctx) -> None:
     venta = st.session_state["ultima_venta"]
     items = ctx.store.tabla(schema.VENTA_ITEMS)
-    texto = recibo_texto(venta, items[items["venta_id"] == venta["id"]], ctx.cfg)
+    items_venta = items[items["venta_id"] == venta["id"]]
     izq, der = st.columns([1, 1], gap="large")
     with izq:
         st.success(f"Venta V-{venta['id']} registrada por {cop(venta['total'])}.", icon=":material/check_circle:")
@@ -162,10 +161,9 @@ def _ultimo_recibo(ctx: Ctx) -> None:
             st.session_state.pop("ultima_venta", None)
             st.rerun(scope="fragment")
         tel = st.text_input("Celular del cliente (opcional, para enviar el recibo)", key="tel_recibo")
-        st.link_button("Enviar recibo por WhatsApp", enlace_whatsapp(texto, tel), icon=":material/send:",
-                       width="stretch")
+        botones_recibo(venta, items_venta, ctx.cfg, tel, clave="vender")
     with der:
-        st.code(texto, language=None, wrap_lines=True)
+        st.image(png_recibo(venta, items_venta, ctx.cfg), width="stretch")
 
 
 @st.fragment
