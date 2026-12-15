@@ -106,6 +106,13 @@ CSS = f"""
 [data-testid='stMain'] [data-testid='stVerticalBlock'] > [data-testid='stElementContainer']:not([class*='st-key-tarjeta_'] *, [class*='st-key-caja_'] *) > :is([data-testid='stButton'], [data-testid='stDownloadButton'], [data-testid='stFormSubmitButton']) button {{
   min-width: 16rem;
 }}
+/* El botón de enviar de un formulario (Abrir turno, Guardar…) también al centro, venga en la envoltura que venga. */
+[data-testid='stMain'] [data-testid='stForm'] [data-testid='stElementContainer']:has([data-testid*='FormSubmit']) {{
+  align-self: center; margin-left: auto; margin-right: auto;
+}}
+[data-testid='stMain'] [data-testid='stForm'] [data-testid='stElementContainer']:has([data-testid*='FormSubmit']) button {{
+  min-width: 16rem;
+}}
 /* Selectores de periodo o de modo (botones juntos) al centro cuando van solos, fuera de columnas. */
 [data-testid='stMain'] [data-testid='stVerticalBlock'] > [data-testid='stElementContainer']:has(> [data-testid='stButtonGroup']):not([data-testid='stColumn'] *) {{
   align-self: center;
