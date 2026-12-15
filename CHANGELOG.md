@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.1.0 · 2026-12-15 · Metas diarias del vendedor
+- **Novedades → Ventas por vendedor → Metas diarias de los vendedores**: el administrador le pone a cada vendedor
+  cuánto debería vender en un día (0 = sin meta). Se guardan en la hoja `config` (claves `meta.diaria.<usuario>`),
+  sin hoja nueva.
+- En **Ventas por vendedor** cada vendedor con meta muestra el porcentaje cumplido (verde si ya la cumplió).
+- En **Mis ventas**, el vendedor ve una barra con su meta de hoy, el porcentaje y cuánto le falta.
+
 ## 1.0.0 · 2026-12-15 · Lanzamiento en Estanco La Quinta
 - Programa en operación con datos reales: con la base fuera del modo demostración, Ajustes ya no muestra
   «Cargar datos de demostración» ni «Empezar con datos reales», así nadie borra la base real por error.

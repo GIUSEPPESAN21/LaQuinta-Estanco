@@ -5,8 +5,8 @@ from datetime import timedelta
 
 import streamlit as st
 
+from core import metas, schema
 from core import novedades as nov
-from core import schema
 from core.inventario import etiqueta
 from core.timeutil import hora_colombiana, local_date, now_utc
 from core.ventas import enlace_whatsapp, recibo_texto
@@ -38,6 +38,7 @@ def render(ctx: Ctx) -> None:
     if otros or r.anuladas:
         partes = otros + ([f"{r.anuladas} anulada(s)"] if r.anuladas else [])
         st.caption(" · ".join(partes))
+    _meta(ctx, r.total)
 
     notas = nov.notas_del_equipo(novedades, hoy)
     if not notas.empty:
@@ -55,6 +56,17 @@ def render(ctx: Ctx) -> None:
             st.caption("Hoy no ha dejado avisos.")
         else:
             filas(registros(mias), lambda n: _fila_aviso(ctx, n))
+
+
+def _meta(ctx: Ctx, vendido: int) -> None:
+    a = metas.avance(ctx.store.tabla(schema.CONFIG), ctx.usuario, vendido)
+    if not a.tiene_meta:
+        return
+    if a.cumplida:
+        texto = f"Meta de hoy {cop(a.meta)}: cumplida ({a.porcentaje} %)."
+    else:
+        texto = f"Meta de hoy {cop(a.meta)}: va en {a.porcentaje} %, le faltan {cop(a.falta)}."
+    st.progress(a.fraccion, text=texto)
 
 
 def _mis_ventas(ctx: Ctx, ventas, novedades, hoy) -> None:
