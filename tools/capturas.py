@@ -19,7 +19,7 @@ from playwright.sync_api import Page, sync_playwright
 from playwright.sync_api import TimeoutError as PWTimeout
 
 PANTALLAS = {"hoy": "Hoy", "vender": "Vender", "turno": "Mi turno", "inventario": "Inventario", "ventas": "Ventas",
-             "caja": "Cuadre de caja", "reportes": "Reportes e IA", "centro": "Centro de inventario"}
+             "caja": "Cuadre de caja", "reportes": "Reportes", "centro": "Centro de inventario"}
 EQUIPOS = {
     "celular": {"viewport": {"width": 390, "height": 844}, "device_scale_factor": 2, "is_mobile": True,
                 "has_touch": True},

@@ -1,5 +1,33 @@
 # Cambios
 
+## 1.3.0 · 2026-12-15 · programa más limpio, más rápido y con letra nueva
+- **Letra nueva**: Inter para todo el texto y Poppins para los títulos, servidas desde el mismo programa
+  (`static/fuentes/`, licencia SIL OFL), sin depender de Google. Las cifras usan dígitos del mismo ancho,
+  así los montos quedan alineados en listas y tarjetas.
+- **Hoy**: el aviso de agotados ya no es una lista larga en rojo. Muestra cuántos productos están en cero de
+  cuántos activos, etiquetas por categoría, los que **se venden y no hay** (últimos 30 días) y dos botones:
+  **Ver agotados** (abre Existencias ya filtrado) y **Contar productos**. Si casi todo está en cero, explica que
+  lo más probable es que falte contarlos. «Qué pedir» pasa a **Qué pedir primero** (los 6 que más se venden) con
+  el botón **Armar el pedido completo**, que abre Centro de inventario → Pedido al proveedor.
+- **Inventario** pasa de 8 a 6 pestañas: Existencias, Entrada de mercancía, **Conteo**, **Productos**, Códigos
+  de barras y Carga masiva.
+  - Se quitó «Qué pedir»: repetía **Centro de inventario → Pedido al proveedor**, que además deja elegir los
+    días, las categorías y copiar el texto para WhatsApp.
+  - **Conteo** une «Ajuste por conteo» (Inventario) y «Toma de inventario» (Centro): sirve para un solo producto
+    (botella rota, merma) o para contar una categoría entera, y guarda todo junto.
+  - **Productos** une «Nuevo producto» y «Editar producto».
+- **Centro de inventario** queda con 4 pestañas: Salud, Kardex, Precios por categoría y Pedido al proveedor.
+- **Mis ventas** solo aparece para el vendedor: el administrador ya ve lo mismo en Ventas y Novedades.
+- **Reportes**: sin clave de IA configurada no se muestra el botón apagado de «resumen con IA» y el menú dice
+  «Reportes».
+- **Ajustes**: se quitó el bloque «Acerca del programa», que repetía la página Acerca de SAVA. El sello de SAVA
+  en la barra lateral queda corto (logo, WhatsApp y derechos); el resto está en Acerca de SAVA.
+- Menú agrupado (Día a día, Inventario, Control, Configuración) y siempre abierto completo.
+- **Más rápido**: Inventario y Centro de inventario arman solo la pestaña abierta (con los 621 productos reales,
+  Inventario pasó de 67 ms y 78 KB por clic a 10 ms y 8 KB; Centro, de 57 ms y 48 KB a 34 ms y 15 KB). Hoy,
+  la lista de usuarios y los cálculos del día se hacen una vez por cambio en la base y no en cada clic; el
+  aviso de guardado en la nube revisa cada 8 s en vez de 4.
+
 ## 1.2.0 · 2026-12-15 · gestión completa de usuarios
 - **Usuarios** es ahora una pantalla interactiva: resumen arriba (activos, administración, vendedores,
   desactivados), búsqueda que responde mientras se escribe y filtros por perfil y estado.

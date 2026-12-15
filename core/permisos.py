@@ -81,9 +81,15 @@ def requerir(rol: str, capacidad: str) -> None:
         raise PermisoDenegadoError(rol, capacidad)
 
 
+# Pantallas que sobran a quien ya ve todas las ventas: «Mis ventas» repite lo que el administrador
+# tiene en Ventas y Novedades, así que solo aparece para el vendedor.
+_SOLO_SI_NO_PUEDE: dict[str, str] = {"mis_ventas": ANULAR_VENTA}
+
+
 def pantallas_permitidas(rol: str) -> list[str]:
     """Pantallas del menú que el perfil puede abrir, en el orden del menú."""
-    return [p for p, cap in PANTALLAS.items() if puede(rol, cap)]
+    return [p for p, cap in PANTALLAS.items()
+            if puede(rol, cap) and not (p in _SOLO_SI_NO_PUEDE and puede(rol, _SOLO_SI_NO_PUEDE[p]))]
 
 
 def pantalla_inicial(rol: str) -> str:

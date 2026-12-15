@@ -90,7 +90,9 @@ def test_ventas_en_cajas_y_detalle():
 
 
 def test_toma_de_inventario_con_cajas():
-    at = _app("centro")
+    at = _app("inventario")
+    at.session_state["inv_tab"] = "Conteo"
+    at.run()
     casilla = next(n for n in at.number_input if n.label == "Contado")
     sku = casilla.key.removeprefix("toma_")
     casilla.set_value(casilla.value + 2).run()

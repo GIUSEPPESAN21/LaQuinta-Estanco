@@ -6,7 +6,7 @@ import streamlit as st
 from core import config, demo
 from core.timeutil import BOGOTA, now_utc
 from views.contexto import Ctx, ejecutar
-from views.ui import encabezado, sello_sava
+from views.ui import encabezado
 
 
 def render(ctx: Ctx) -> None:
@@ -58,7 +58,6 @@ def render(ctx: Ctx) -> None:
     else:
         st.caption("Programa en operación con datos reales: las opciones de demostración están desactivadas.")
 
-    _acerca()
 
 
 def _demostracion(ctx: Ctx) -> None:
@@ -81,17 +80,3 @@ def _demostracion(ctx: Ctx) -> None:
         if st.button("Empezar con datos reales", type="primary", disabled=not ok_real):
             if ejecutar(lambda: demo.empezar_en_limpio(ctx.store, conservar) or True, "Listo para operar"):
                 st.rerun()
-
-
-def _acerca() -> None:
-    st.subheader("Acerca del programa", anchor=False)
-    with st.container(border=True):
-        izq, der = st.columns([1, 2.2], vertical_alignment="center")
-        with izq:
-            sello_sava(fondo_oscuro=False)
-        der.markdown(
-            "**SAVA Stock** · suscripción.  \n"
-            "Incluye: marca del negocio, venta con código de barras, inventario con alertas de stock mínimo, "
-            "cuadre de caja, reportes en PDF y resumen con IA. Soporte y mejoras con SAVA Care.  \n"
-            "SAVA no emite factura electrónica DIAN: trabaja junto al facturador del negocio."
-        )

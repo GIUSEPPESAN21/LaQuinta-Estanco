@@ -1,4 +1,4 @@
-"""Centro de inventario: salud, kardex, toma de inventario, precios y pedido.
+"""Centro de inventario: salud, kardex, precios por categoría y pedido al proveedor.
 
 Solo interfaz: los cálculos y las escrituras viven en `core/centro.py`.
 """
@@ -13,19 +13,17 @@ import streamlit as st
 from core import centro, schema
 from core.inventario import etiqueta, pedido_sugerido
 from core.timeutil import local_date, now_utc
-from views.contexto import Ctx, cop, ejecutar, inventario
+from views.contexto import Ctx, cop, ejecutar
 from views.tarjetas import (
     AVISO,
     INFO,
     NEUTRO,
     OK,
-    PELIGRO,
     Fila,
     Tarjeta,
     decimal1,
     fecha_corta,
     filas,
-    html_tarjeta,
     registros,
     tarjeta_pedido,
     tarjetas,
@@ -34,6 +32,7 @@ from views.tarjetas import (
 )
 from views.ui import AZUL, encabezado
 
+PESTANAS = ["Salud del inventario", "Kardex", "Precios por categoría", "Pedido al proveedor"]
 _CFG = {"displayModeBar": False}
 _COLOR_ALERTA = {
     "Agotado": "#B42318", "Se agota pronto": "#E8590C", "Vende a pérdida": "#7A1F2B", "Margen bajo": "#C08A1E",
@@ -53,19 +52,21 @@ def render(ctx: Ctx) -> None:
     if ctx.store.tabla(schema.PRODUCTOS).empty:
         st.info("Todavía no hay productos. Cárguelos en Inventario → Carga masiva.")
         return
-    t = st.tabs([":material/monitor_heart: Salud del inventario", ":material/history: Kardex",
-                 ":material/fact_check: Toma de inventario", ":material/sell: Precios por categoría",
-                 ":material/local_shipping: Pedido al proveedor"])
-    with t[0]:
-        _salud(ctx)
-    with t[1]:
-        _kardex(ctx)
-    with t[2]:
-        _toma(ctx)
-    with t[3]:
-        _precios(ctx)
-    with t[4]:
-        _pedido(ctx)
+    # Pestañas perezosas: solo se arma la que está abierta (el gráfico de Salud no se dibuja si
+    # usted está en Pedido). El conteo físico vive en Inventario → Conteo.
+    salud, kardex, precios, ped = st.tabs(PESTANAS, key="centro_tab", on_change="rerun")
+    if salud.open:
+        with salud:
+            _salud(ctx)
+    if kardex.open:
+        with kardex:
+            _kardex(ctx)
+    if precios.open:
+        with precios:
+            _precios(ctx)
+    if ped.open:
+        with ped:
+            _pedido(ctx)
 
 
 # ------------------------------------------------------------------ salud
@@ -171,97 +172,6 @@ def _fila_kardex(m: dict) -> Fila:
     det = fecha_corta(m["fecha"]) + (f" · {extra}" if extra else "") + f" · {cop(m['costo_unitario'])} und."
     return Fila(str(m["movimiento"]), det, cambio, f"queda {int(m['saldo'])} · {cop(m['valor'])}",
                 etiqueta=("Entra", OK) if entra else ("Sale", INFO))
-
-
-# ------------------------------------------------------------------ toma de inventario
-@st.fragment
-def _toma(ctx: Ctx) -> None:
-    st.caption("Cuente la bodega por categoría y escriba lo que hay de verdad. El programa muestra las "
-               "diferencias en unidades y en pesos, y las guarda todas juntas (o ninguna, si algo falla).")
-    inv = inventario(ctx)
-    contados: dict[str, int] = st.session_state.setdefault(_TOMA, {})
-    f1, f2 = st.columns([1.4, 1])
-    cats = f1.multiselect("Categorías a contar", sorted(inv["categoria"].unique()), placeholder="Todas",
-                          key="toma_cats")
-    texto = f2.text_input("Buscar", placeholder="Nombre o código", key="toma_buscar")
-    vista = inv[inv["categoria"].isin(cats)] if cats else inv
-    if texto:
-        t = texto.strip().lower()
-        vista = vista[vista["nombre"].str.lower().str.contains(t, regex=False) | (vista["sku"].str.lower() == t)
-                      | (vista["codigo_barras"] == texto.strip())]
-    _cajas_toma(registros(vista), contados)
-    stock_hoy = dict(zip(inv["sku"], inv["stock"].astype(int), strict=True))
-    conteos = {sku: n for sku, n in contados.items() if sku in stock_hoy and n != stock_hoy[sku]}
-    if not conteos:
-        st.info("Escriba en «Contado» lo que hay de verdad donde no coincide con el sistema.")
-        return
-    plan = centro.planear_conteo(inv, conteos)
-    faltan = int(plan.loc[plan["valor_diferencia"] < 0, "valor_diferencia"].sum())
-    sobran = int(plan.loc[plan["valor_diferencia"] > 0, "valor_diferencia"].sum())
-    c = st.columns(3)
-    c[0].metric("Productos con diferencia", len(plan), border=True)
-    c[1].metric("Faltante (a costo)", cop(-faltan), border=True)
-    c[2].metric("Sobrante (a costo)", cop(sobran), border=True)
-    filas(registros(plan), _fila_conteo)
-    motivo = st.text_input("Motivo", value="Toma de inventario", key="toma_motivo")
-    if st.button(f"Guardar {len(plan)} ajustes", type="primary", icon=":material/save:"):
-        n = ejecutar(lambda: centro.aplicar_conteo(ctx.store, conteos, motivo, rol=ctx.rol))
-        if n:
-            st.session_state[_TOMA] = {}
-            st.toast(f"Toma de inventario guardada: {n} productos ajustados")
-            st.rerun()
-
-
-_TOMA = "toma_contados"
-_TOMA_PAGINA = 12
-
-
-def _anotar(sku: str) -> None:
-    st.session_state[_TOMA][sku] = int(st.session_state[f"toma_{sku}"])
-
-
-def _cajas_toma(productos: list[dict], contados: dict[str, int]) -> None:
-    """Una caja por producto con su casilla «Contado». Lo escrito se guarda aunque cambie de página o filtro."""
-    if not productos:
-        st.info("Ningún producto con esos filtros.")
-        return
-    n = min(len(productos), st.session_state.get("vermas_toma", _TOMA_PAGINA))
-    with st.container(horizontal=True, gap="small"):
-        for r in productos[:n]:
-            sku, sistema = r["sku"], int(r["stock"])
-            contado = contados.get(sku, sistema)
-            with st.container(border=True, key=f"caja_toma_{sku}"):
-                dif = contado - sistema
-                ets = [] if dif == 0 else [(f"{'Sobran' if dif > 0 else 'Faltan'} {abs(dif)}", INFO if dif > 0 else PELIGRO)]
-                st.markdown(html_tarjeta(Tarjeta(r["nombre"], f"{r['presentacion']} · {sku}", etiquetas=ets,
-                                                 cifra=("sistema", sistema)))
-                            .replace('class="lq-tj"', 'class="lq-tj lq-tj-plana"', 1), unsafe_allow_html=True)
-                st.number_input("Contado", min_value=0, max_value=100000, step=1, value=contado, key=f"toma_{sku}",
-                                on_change=_anotar, args=(sku,))
-    st.caption(f"Mostrando {n} de {len(productos)}")
-    c1, c2 = st.columns(2)
-    if n < len(productos):
-        faltan = len(productos) - n
-        if c1.button(f"Ver {min(faltan, _TOMA_PAGINA)} más (quedan {faltan})", icon=":material/expand_more:",
-                     width="stretch", key="btn_vermas_toma"):
-            st.session_state["vermas_toma"] = n + _TOMA_PAGINA
-            st.rerun(scope="fragment")
-    if contados:
-        c2.button("Borrar lo contado", icon=":material/restart_alt:", width="stretch", key="toma_borrar",
-                  on_click=_borrar_toma)
-
-
-def _borrar_toma() -> None:
-    contados = st.session_state.get(_TOMA, {})
-    for sku in contados:
-        st.session_state.pop(f"toma_{sku}", None)
-    st.session_state[_TOMA] = {}
-
-
-def _fila_conteo(r: dict) -> Fila:
-    dif = int(r["diferencia"])
-    return Fila(r["nombre"], f"Sistema {int(r['sistema'])} · contado {int(r['contado'])}", f"{dif:+d}",
-                cop(r["valor_diferencia"]), etiqueta=("Sobran", INFO) if dif > 0 else ("Faltan", PELIGRO))
 
 
 # ------------------------------------------------------------------ precios

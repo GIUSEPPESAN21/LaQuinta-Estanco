@@ -456,6 +456,43 @@ def tabla_inventario(productos: pd.DataFrame, movimientos: pd.DataFrame, solo_ac
     return df.reset_index(drop=True)
 
 
+# Con más de esta parte del catálogo en cero, lo más probable es que falte contar, no que esté agotado.
+PARTE_AGOTADOS_PARA_CONTAR = 0.25
+
+
+@dataclass(frozen=True)
+class ResumenAgotados:
+    """Agotados en pocas líneas: cuántos, en qué categorías y cuáles se están vendiendo (los urgentes)."""
+
+    total: int
+    activos: int
+    por_categoria: list[tuple[str, int]]  # de la que más tiene a la que menos
+    urgentes: list[tuple[str, int]]  # (producto, unidades vendidas en el periodo), los más vendidos primero
+    dias: int
+
+    @property
+    def parece_sin_contar(self) -> bool:
+        return self.activos > 0 and self.total / self.activos > PARTE_AGOTADOS_PARA_CONTAR
+
+
+def resumen_agotados(
+    inv: pd.DataFrame, movimientos: pd.DataFrame, ahora: datetime | None = None, dias: int = 30, limite: int = 6
+) -> ResumenAgotados:
+    """Resume los productos activos con stock 0 de `tabla_inventario` (para la pantalla Hoy)."""
+    agotados = inv[inv["estado"] == "Agotado"]
+    cats = agotados["categoria"].fillna("").replace("", "Sin categoría").value_counts()
+    por_categoria = sorted(((str(c), int(n)) for c, n in cats.items()), key=lambda x: (-x[1], x[0]))
+    desde = (local_date(ahora or now_utc()) - timedelta(days=dias)).isoformat()
+    ventas = movimientos[(movimientos["tipo"].isin(["venta", "anulacion"])) & (movimientos["fecha_local"] >= desde)
+                         & (movimientos["sku"].isin(agotados["sku"]))]
+    vendidas = (-ventas.groupby("sku")["cantidad"].sum()) if not ventas.empty else pd.Series(dtype="int64")
+    vendidas = vendidas[vendidas > 0]
+    nombres = {r.sku: etiqueta(r.nombre, r.presentacion) for r in agotados.itertuples()}
+    urgentes = sorted(((nombres[s], int(n)) for s, n in vendidas.items()), key=lambda x: (-x[1], x[0]))[:limite]
+    return ResumenAgotados(total=len(agotados), activos=len(inv), por_categoria=por_categoria, urgentes=urgentes,
+                           dias=dias)
+
+
 def buscar(productos: pd.DataFrame, consulta: str, limite: int = 12) -> pd.DataFrame:
     """Código de barras exacto primero; si no, todas las palabras en nombre/categoría/presentación."""
     q = str(consulta or "").strip()

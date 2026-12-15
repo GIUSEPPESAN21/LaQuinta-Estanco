@@ -1,7 +1,12 @@
 # Interfaz blanca y limpia (dic-2026): fondo blanco, letra gris carbón fuerte y botones azules.
 # Azul #1D4ED8 como primario: el texto blanco de los botones tiene contraste 6,7:1 (AA).
 # Sin negros ni dorados.
+# Letra (dic-2026): Inter para todo el texto (limpia, con números de igual ancho para las cifras)
+# y Poppins para los títulos (la letra de la marca SAVA). Van dentro del programa (static/fuentes),
+# así no dependen de Google Fonts y cargan rápido.
 [theme]
+font = "Inter, sans-serif"
+headingFont = "Poppins, Inter, sans-serif"
 base = "light"
 primaryColor = "#1D4ED8"
 backgroundColor = "#FFFFFF"
@@ -11,9 +16,9 @@ linkColor = "#1D4ED8"
 borderColor = "#D5DCE6"
 baseRadius = "12px"
 buttonRadius = "10px"
-baseFontSize = 18
+baseFontSize = 16
 headingFontSizes = ["2rem", "1.45rem", "1.2rem"]
-headingFontWeights = [800, 700, 700]
+headingFontWeights = [700, 600, 600]
 showWidgetBorder = true
 showSidebarBorder = true
 metricValueFontSize = "1.8rem"
@@ -21,6 +26,24 @@ metricValueFontWeight = 700
 dataframeHeaderBackgroundColor = "#EEF3FF"
 dataframeHeaderTextColor = "#1E3A8A"
 chartCategoricalColors = ["#1D4ED8", "#0891B2", "#16A34A", "#7C3AED", "#64748B", "#E11D48"]
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/fuentes/inter-latin.woff2"
+weight = "400 800"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Poppins"
+url = "app/static/fuentes/poppins-600-latin.woff2"
+weight = "600"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Poppins"
+url = "app/static/fuentes/poppins-700-latin.woff2"
+weight = "700"
+style = "normal"
 
 [theme.sidebar]
 backgroundColor = "#FFFFFF"
@@ -32,7 +55,13 @@ borderColor = "#D5DCE6"
 
 [server]
 enableXsrfProtection = true
+# Sirve static/ (las letras Inter y Poppins).
+enableStaticServing = true
 maxUploadSize = 10
+
+[runner]
+# Sin «magia»: el programa no escribe en pantalla expresiones sueltas; ahorra trabajo en cada recarga.
+magicEnabled = false
 
 [browser]
 gatherUsageStats = false

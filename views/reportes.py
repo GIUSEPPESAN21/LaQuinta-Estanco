@@ -46,7 +46,10 @@ def _barras(df, x, y, titulo, horizontal=False):
 
 
 def render(ctx: Ctx) -> None:
-    encabezado("Reportes e IA", "Cómo va el negocio, en números y en palabras")
+    if secreto("GEMINI_API_KEY"):
+        encabezado("Reportes e IA", "Cómo va el negocio, en números y en palabras")
+    else:
+        encabezado("Reportes", "Cómo va el negocio: ventas, utilidad, horas fuertes y productos estrella")
     ahora = now_utc()
     hoy = local_date(ahora)
     rango = _rango(hoy)
@@ -106,8 +109,8 @@ def render(ctx: Ctx) -> None:
     st.subheader("Resumen del periodo", anchor=False)
     clave_ia = secreto("GEMINI_API_KEY")
     clave_cache = f"ia_{desde}_{hasta}_{k.ventas}_{k.num_ventas}"
-    if st.button("Generar resumen con IA", icon=":material/auto_awesome:", disabled=not clave_ia,
-                 help=None if clave_ia else "Se activa al configurar GEMINI_API_KEY en los secrets."):
+    # Sin clave de IA el botón no aparece: un botón apagado solo confunde.
+    if clave_ia and st.button("Generar resumen con IA", icon=":material/auto_awesome:"):
         datos = analisis.datos_para_ia(k, top, horas, cats, ped)
         try:
             with st.spinner("La IA está leyendo sus números…"):

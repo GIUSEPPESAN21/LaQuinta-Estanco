@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import streamlit as st
 
@@ -25,6 +25,8 @@ class Ctx:
     usuario: str = ""
     # Usuarios de los secrets: no se pueden repetir al crear usuarios desde el programa.
     reservados: frozenset[str] = frozenset()
+    # Páginas del menú (clave → st.Page) para que una pantalla lleve a otra con un botón.
+    paginas: dict = field(default_factory=dict)
 
     @property
     def es_demo(self) -> bool:
@@ -146,7 +148,7 @@ def estado_guardado(ctx: Ctx) -> None:
         _indicador(ctx.store, puede(ctx.rol, CONFIGURAR_NEGOCIO))
 
 
-@st.fragment(run_every=4)
+@st.fragment(run_every=8)
 def _indicador(store: Store, es_admin: bool = True) -> None:
     e = store.estado_sync()
     if e.en_conflicto:

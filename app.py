@@ -46,14 +46,18 @@ def _directorio_demo() -> auth.Directorio:
 
 
 def _directorio(ctx) -> auth.Directorio:
-    """Usuarios de los secrets (maestro, admin) + los que el administrador creó en el programa."""
+    """Usuarios de los secrets (maestro, admin) + los que el administrador creó en el programa.
+
+    Se arma una vez por versión de la base y de los secrets, no en cada clic.
+    """
     tabla = secreto_tabla("USUARIOS")
-    if tabla is None and not secreto("APP_PASSWORD") and not hay_nube():
-        base = _directorio_demo()
-    else:
-        base = auth.cargar_usuarios(tabla)
-    filas = ctx.store.tabla(schema.USUARIOS).to_dict("records")
-    return auth.combinar(base, filas)
+    demo = tabla is None and not secreto("APP_PASSWORD") and not hay_nube()
+
+    def armar() -> auth.Directorio:
+        base = _directorio_demo() if demo else auth.cargar_usuarios(tabla)
+        return auth.combinar(base, ctx.store.tabla(schema.USUARIOS).to_dict("records"))
+
+    return ctx.store.memo(f"directorio_{hash((repr(tabla), demo))}", armar)
 
 
 def _actor() -> tuple[str, str] | None:
@@ -127,6 +131,21 @@ def _titulo_novedades(ctx) -> str:
     return f"Novedades ({n})" if n else "Novedades"
 
 
+# Grupos del menú lateral, en orden. Un grupo sin pantallas para el perfil no aparece.
+GRUPOS: dict[str, tuple[str, ...]] = {
+    "Día a día": ("hoy", "vender", "turno", "mis_ventas"),
+    "Inventario": ("inventario", "centro"),
+    "Control": ("ventas", "novedades", "caja", "reportes"),
+    "Configuración": ("usuarios", "ajustes", "sava"),
+}
+
+
+def _menu(paginas: dict) -> dict:
+    """Las páginas del perfil agrupadas para st.navigation (el vendedor ve un menú corto sin grupos vacíos)."""
+    menu = {g: [paginas[p] for p in claves if p in paginas] for g, claves in GRUPOS.items()}
+    return {g: ps for g, ps in menu.items() if ps}
+
+
 def main() -> None:
     ctx = obtener_ctx()
     nombre = ctx.cfg.get("negocio.nombre", "Estanco La Quinta")
@@ -149,7 +168,9 @@ def main() -> None:
         st.session_state["usuario"] = usuario = actual
     ctx.rol = usuario.rol
     ctx.usuario = usuario.usuario
-    ctx.reservados = frozenset(auth.cargar_usuarios(secreto_tabla("USUARIOS")).usuarios)
+    tabla = secreto_tabla("USUARIOS")
+    ctx.reservados = ctx.store.memo(f"reservados_{hash(repr(tabla))}",
+                                    lambda: frozenset(auth.cargar_usuarios(tabla).usuarios))
 
     st.logo("assets/logo.svg", size="large", icon_image="assets/icono.svg")
     with st.sidebar:
@@ -174,20 +195,21 @@ def main() -> None:
         "ventas": (lambda: ventas.render(ctx), "Ventas", ":material/receipt_long:"),
         "novedades": (lambda: novedades.render(ctx), _titulo_novedades(ctx), ":material/campaign:"),
         "caja": (lambda: caja.render(ctx), "Cuadre de caja", ":material/payments:"),
-        "reportes": (lambda: reportes.render(ctx), "Reportes e IA", ":material/insights:"),
+        "reportes": (lambda: reportes.render(ctx), "Reportes e IA" if secreto("GEMINI_API_KEY") else "Reportes",
+                     ":material/insights:"),
         "usuarios": (lambda: usuarios.render(ctx), "Usuarios", ":material/group:"),
         "ajustes": (lambda: ajustes.render(ctx), "Ajustes", ":material/settings:"),
     }
     # Solo se registran las pantallas del perfil: las demás no existen para él, ni por enlace directo.
     inicial = permisos.pantalla_inicial(ctx.rol)
-    paginas = [
-        st.Page(todas[p][0], title=todas[p][1], icon=todas[p][2], url_path=p, default=p == inicial)
+    ctx.paginas = {
+        p: st.Page(todas[p][0], title=todas[p][1], icon=todas[p][2], url_path=p, default=p == inicial)
         for p in permisos.pantallas_permitidas(ctx.rol)
-    ]
+    }
     # «Acerca de SAVA» la ven todos los perfiles: no muestra ni cambia datos del negocio.
-    paginas.append(st.Page(lambda: sava_info.render(nombre, _LOGO_SAVA), title="Acerca de SAVA",
-                           icon=":material/rocket_launch:", url_path="sava"))
-    nav = st.navigation(paginas)
+    ctx.paginas["sava"] = st.Page(lambda: sava_info.render(nombre, _LOGO_SAVA), title="Acerca de SAVA",
+                                  icon=":material/rocket_launch:", url_path="sava")
+    nav = st.navigation(_menu(ctx.paginas), expanded=True)
     with st.sidebar:
         st.divider()
         if st.button("Salir", icon=":material/logout:", width="stretch"):
