@@ -86,18 +86,24 @@ CSS = f"""
 [data-testid='stMain'] [data-testid='stMetricLabel'] *, [data-testid='stMain'] [data-testid='stMetricValue'] * {{
   white-space: normal !important; overflow: visible !important; text-overflow: clip !important;
 }}
-[data-testid='stMain'] [data-testid='stMetricValue'] {{ font-size: clamp(1.35rem, 1.1rem + .9vw, 1.8rem); }}
+[data-testid='stMain'] [data-testid='stMetricLabel'] {{ display: flex; justify-content: center; width: 100%; }}
+[data-testid='stMain'] [data-testid='stMetricLabel'] > div,
+[data-testid='stMain'] [data-testid='stMetricValue'] > div {{ justify-content: center; margin-left: auto; margin-right: auto; }}
+[data-testid='stMain'] [data-testid='stMetricLabel'] p {{ text-align: center; }}
+/* La cifra se achica según el ancho de su caja (no de la pantalla), así nunca se sale ni se corta. */
+[data-testid='stMain'] [data-testid='stMetric'] {{ container-type: inline-size; }}
+[data-testid='stMain'] [data-testid='stMetricValue'] {{ font-size: clamp(1.1rem, 11.5cqi, 1.8rem); }}
 [data-testid='stMain'] [data-testid='stMetricValue'] * {{ white-space: nowrap !important; }}
 /* Títulos de sección, notas cortas y pestañas al centro. */
 [data-testid='stMain'] [data-testid='stHeading'] {{ text-align: center; }}
 [data-testid='stMain'] [data-testid='stCaptionContainer'] {{ text-align: center; }}
 [data-testid='stMain'] [data-testid='stTabs'] [role='tablist'] {{ justify-content: center; }}
 /* Botones sueltos (Descargar, Abrir turno, Guardar…) al centro y todos del mismo ancho mínimo.
-   Los botones que ya ocupan todo el ancho siguen igual. */
+   Los botones que ya ocupan todo el ancho siguen igual, y los de dentro de una tarjeta no se agrandan. */
 [data-testid='stMain'] [data-testid='stVerticalBlock'] > [data-testid='stElementContainer']:has(> [data-testid='stButton'], > [data-testid='stDownloadButton'], > [data-testid='stFormSubmitButton'], > [data-testid='stPopover']) {{
   align-self: center;
 }}
-[data-testid='stMain'] [data-testid='stVerticalBlock'] > [data-testid='stElementContainer'] > :is([data-testid='stButton'], [data-testid='stDownloadButton'], [data-testid='stFormSubmitButton']) button {{
+[data-testid='stMain'] [data-testid='stVerticalBlock'] > [data-testid='stElementContainer']:not([class*='st-key-tarjeta_'] *, [class*='st-key-caja_'] *) > :is([data-testid='stButton'], [data-testid='stDownloadButton'], [data-testid='stFormSubmitButton']) button {{
   min-width: 16rem;
 }}
 /* Selectores de periodo o de modo (botones juntos) al centro cuando van solos, fuera de columnas. */
@@ -197,7 +203,7 @@ CSS = f"""
   [data-testid='stMainBlockContainer'] [data-testid='stVerticalBlock'] {{ gap: .7rem; }}
   [data-testid='stHeading'] h2 {{ font-size: 1.3rem; }}
   [data-testid='stHeading'] h3 {{ font-size: 1.12rem; }}
-  [data-testid='stMetricValue'] {{ font-size: 1.4rem; }}
+  [data-testid='stMain'] [data-testid='stMetricValue'] {{ font-size: clamp(1rem, 11.5cqi, 1.4rem); }}
   [class*='st-key-metricas_'] {{ grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem !important; }}
   [data-testid='stMain'] [data-testid='stMetric'] {{ padding: .7rem .5rem; }}
   [data-testid='stMetricLabel'] p {{ font-size: .9rem; }}
@@ -234,7 +240,7 @@ CSS = f"""
   [data-testid='stHorizontalBlock']:has(> [data-testid='stLayoutWrapper'] > [class*='st-key-caja_']):not(:has(> [data-testid='stLayoutWrapper'] > [class*='st-key-caja_venta_'])) {{
     grid-template-columns: minmax(0, 1fr);
   }}
-  [data-testid='stMain'] [data-testid='stVerticalBlock'] > [data-testid='stElementContainer'] > :is([data-testid='stButton'], [data-testid='stDownloadButton'], [data-testid='stFormSubmitButton']) button {{
+  [data-testid='stMain'] [data-testid='stVerticalBlock'] > [data-testid='stElementContainer']:not([class*='st-key-tarjeta_'] *, [class*='st-key-caja_'] *) > :is([data-testid='stButton'], [data-testid='stDownloadButton'], [data-testid='stFormSubmitButton']) button {{
     min-width: 13rem;
   }}
 }}
