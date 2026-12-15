@@ -33,6 +33,7 @@ FONDO_SUAVE = (243, 246, 251)
 ROJO = (200, 30, 30)
 
 _FUENTES = Path(__file__).resolve().parent.parent / "static" / "fuentes"
+_LOGO_SAVA = Path(__file__).resolve().parent.parent / "assets" / "sava-oscuro.png"
 
 
 @dataclass(frozen=True)
@@ -110,8 +111,7 @@ def generar_png(venta: dict, lineas: list | pd.DataFrame, cfg: dict[str, str]) -
     centro = ANCHO // 2
     util = ANCHO - 2 * MARGEN
 
-    titulo, normal, medio, negrita = (_fuente("titulo", 44), _fuente("normal", 24),
-                                      _fuente("medio", 24), _fuente("negrita", 24))
+    titulo, normal, medio = _fuente("titulo", 44), _fuente("normal", 24), _fuente("medio", 24)
     pequena, pequena_m = _fuente("normal", 20), _fuente("medio", 20)
 
     # Franja superior de marca.
@@ -216,7 +216,11 @@ def generar_png(venta: dict, lineas: list | pd.DataFrame, cfg: dict[str, str]) -
                      pequena, util):
         d.text((centro, y), r, font=pequena, fill=GRIS, anchor="mt")
         y += 28
-    y += 6
+    y += 14
+    logo = _logo_sava(46)
+    if logo is not None:
+        img.paste(logo, (centro - logo.width // 2, y), logo)
+        y += logo.height + 8
     d.text((centro, y), "Programa de SAVA Software", font=pequena, fill=GRIS, anchor="mt")
     y += 50
 
@@ -227,6 +231,16 @@ def generar_png(venta: dict, lineas: list | pd.DataFrame, cfg: dict[str, str]) -
     buf = BytesIO()
     img.save(buf, format="PNG", optimize=True)
     return buf.getvalue()
+
+
+@lru_cache(maxsize=4)
+def _logo_sava(alto: int) -> Image.Image | None:
+    """Logo completo de SAVA (colibrí y letras), a la altura pedida; ``None`` si no está el archivo."""
+    try:
+        logo = Image.open(_LOGO_SAVA).convert("RGBA")
+    except OSError:
+        return None
+    return logo.resize((round(logo.width * alto / logo.height), alto), Image.LANCZOS)
 
 
 def _sello_anulada(img: Image.Image) -> None:

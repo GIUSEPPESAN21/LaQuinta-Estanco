@@ -314,7 +314,8 @@ def test_sava_datos_oficiales():
 
     assert sava.enlace_whatsapp().startswith("https://wa.me/57")
     assert "%20" in sava.enlace_soporte("Estanco La Quinta", "Vender")
-    assert "$" not in sava.pie_promocional() and "IA" in sava.pie_promocional()  # sin precios
+    assert "$" not in sava.pie_promocional() and "SAVA Software" in sava.pie_promocional()  # sin precios
+    assert "IA para" not in sava.pie_promocional()  # sin el lema que Joseph no quiere
     assert [s.nombre for s in sava.SERVICIOS] == ["SAVA Stock", "SAVA NFC", "SAVA Setup", "SAVA Care"]
 
 

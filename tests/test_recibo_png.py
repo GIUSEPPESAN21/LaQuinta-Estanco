@@ -89,3 +89,10 @@ def test_nombre_de_archivo():
 def test_fuentes_de_la_app_cargan(tipo):
     f = _fuente(tipo, 20)
     assert hasattr(f, "getbbox")
+
+
+def test_logo_completo_de_sava_en_el_recibo():
+    from core.recibo_png import _logo_sava
+
+    logo = _logo_sava(46)
+    assert logo is not None and logo.height == 46 and logo.width > 120  # colibrí y letras completos

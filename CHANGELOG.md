@@ -1,10 +1,15 @@
 # Cambios
 
 ## 1.4.0 · 2026-12-15 · todo centrado, mismas medidas y recibo en imagen
+- **Logo de SAVA completo y nítido**: el archivo anterior venía recortado (se cortaban el ala del colibrí y la
+  última A). Ahora es el logo original completo en alta resolución, más grande en la barra lateral y en
+  «Acerca de SAVA», y también va al pie del recibo en imagen.
+- **Sin el lema «Software + IA para pymes»**: se quitó del pie de cada pantalla y de «Acerca de SAVA», sin
+  reemplazarlo por otro.
 - **Recibo en imagen (PNG) para WhatsApp**, pedido por el cliente: comprobante de venta con el nombre, la
   dirección, la ciudad, el NIT y el WhatsApp del negocio (los que estén en Ajustes), número V-…, fecha y hora,
   quién atendió, forma de pago, detalle con cantidad, valor unitario y total, subtotal, descuento, TOTAL,
-  recibido y cambio, y el mensaje del pie. Dice «Documento no válido como factura electrónica» (SAVA no emite
+  recibido y cambio, y el mensaje del pie, con el logo de SAVA al final. Dice «Documento no válido como factura electrónica» (SAVA no emite
   factura DIAN). Las ventas anuladas salen con sello rojo «ANULADA». Al terminar una venta se ve la imagen y el
   botón **Descargar recibo en imagen**; también en el detalle de Ventas y de Mis ventas. El botón verde abre
   WhatsApp con el resumen; la imagen se adjunta en ese chat (un navegador no puede adjuntarla solo).

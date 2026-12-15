@@ -281,7 +281,7 @@ def sello_sava(fondo_oscuro: bool = True) -> None:
     """
     oscuro = fondo_oscuro and BARRA_LATERAL_OSCURA
     logo = _RAIZ / ("sava-claro.png" if oscuro else "sava-oscuro.png")
-    st.image(str(logo), width=84)
+    st.image(str(logo), width=170)
     st.caption(
         f"Desarrollado por **{sava.EMPRESA}**  \n"
         f":material/call: [WhatsApp {sava.TELEFONO}]({sava.enlace_whatsapp()})  \n"

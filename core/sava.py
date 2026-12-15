@@ -15,7 +15,6 @@ from urllib.parse import quote
 
 EMPRESA = "SAVA Software"
 PRODUCTO = "SAVA Stock"
-LEMA = "Software + IA para pymes"
 TITULAR = "Tu negocio, bajo control."
 DESCRIPCION = (
     "Creamos programas de inventario, ventas y analítica con inteligencia artificial para pequeñas y "
@@ -24,7 +23,6 @@ DESCRIPCION = (
 )
 ZONA = "Buga · Tuluá · Cali"
 SEDE = "Buga, Valle del Cauca, Colombia"
-FIRMA = "Software e IA para pymes · Inventarios · Ventas · Procesos"
 DERECHOS = "© 2026 SAVA Software · Buga, Valle del Cauca, Colombia"
 
 CEO_NOMBRE = "Joseph Javier Sánchez Acuña"
@@ -223,7 +221,7 @@ def enlace_cotizacion(plan: str = "SAVA Basic") -> str:
 
 def pie_promocional() -> str:
     """Línea corta de promoción para el final de cada pantalla."""
-    return (f"Programa hecho por {EMPRESA}: software e IA para pymes en {ZONA}. "
+    return (f"Programa hecho por {EMPRESA} en {ZONA}. "
             "Inventario, ventas, etiquetas NFC para reseñas y seguidores, instalación y soporte.")
 
 
