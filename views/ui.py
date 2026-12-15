@@ -64,14 +64,67 @@ CSS = f"""
 }}
 /* Resumen de la cuenta arriba de los productos: solo en celular, donde la cuenta queda abajo. */
 .st-key-resumen_cuenta {{ display: none; }}
-/* Filas de indicadores (fila_metricas): se reparten el ancho y bajan de renglón si no caben. */
-[class*='st-key-metricas_'] > [data-testid='stElementContainer'] {{
-  flex: 1 1 10rem !important; min-width: 10rem;
+/* ---------- Todo centrado y con las mismas medidas (1.4.0) ----------
+   Filas de indicadores (fila_metricas): rejilla de columnas iguales; si no caben bajan de renglón
+   sin estirarse, y todas las cajas de la fila tienen el mismo alto. */
+[class*='st-key-metricas_'] {{
+  display: grid !important; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  gap: .75rem !important; align-items: stretch !important; width: 100%;
 }}
+[class*='st-key-metricas_'] > [data-testid='stElementContainer'] {{ width: auto !important; min-width: 0; height: 100%; }}
+[class*='st-key-metricas_'] [data-testid='stMetric'] {{ height: 100%; }}
+/* Indicadores: todo su contenido centrado y sin cortar el título ni la cifra con «…». */
+[data-testid='stMain'] [data-testid='stMetric'] {{
+  display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+  padding: .85rem .75rem;
+}}
+[data-testid='stMain'] [data-testid='stMetric'] > * {{ width: 100%; }}
+[data-testid='stMain'] [data-testid='stMetric'] label, [data-testid='stMain'] [data-testid='stMetricLabel'],
+[data-testid='stMain'] [data-testid='stMetricValue'], [data-testid='stMain'] [data-testid='stMetricDelta'] {{
+  justify-content: center; text-align: center; margin-left: auto; margin-right: auto;
+}}
+[data-testid='stMain'] [data-testid='stMetricLabel'] *, [data-testid='stMain'] [data-testid='stMetricValue'] * {{
+  white-space: normal !important; overflow: visible !important; text-overflow: clip !important;
+}}
+[data-testid='stMain'] [data-testid='stMetricValue'] {{ font-size: clamp(1.35rem, 1.1rem + .9vw, 1.8rem); }}
+[data-testid='stMain'] [data-testid='stMetricValue'] * {{ white-space: nowrap !important; }}
+/* Títulos de sección, notas cortas y pestañas al centro. */
+[data-testid='stMain'] [data-testid='stHeading'] {{ text-align: center; }}
+[data-testid='stMain'] [data-testid='stCaptionContainer'] {{ text-align: center; }}
+[data-testid='stMain'] [data-testid='stTabs'] [role='tablist'] {{ justify-content: center; }}
+/* Botones sueltos (Descargar, Abrir turno, Guardar…) al centro y todos del mismo ancho mínimo.
+   Los botones que ya ocupan todo el ancho siguen igual. */
+[data-testid='stMain'] [data-testid='stVerticalBlock'] > [data-testid='stElementContainer']:has(> [data-testid='stButton'], > [data-testid='stDownloadButton'], > [data-testid='stFormSubmitButton'], > [data-testid='stPopover']) {{
+  align-self: center;
+}}
+[data-testid='stMain'] [data-testid='stVerticalBlock'] > [data-testid='stElementContainer'] > :is([data-testid='stButton'], [data-testid='stDownloadButton'], [data-testid='stFormSubmitButton']) button {{
+  min-width: 16rem;
+}}
+/* Selectores de periodo o de modo (botones juntos) al centro cuando van solos, fuera de columnas. */
+[data-testid='stMain'] [data-testid='stVerticalBlock'] > [data-testid='stElementContainer']:has(> [data-testid='stButtonGroup']):not([data-testid='stColumn'] *) {{
+  align-self: center;
+}}
+[data-testid='stMain'] [data-testid='stVerticalBlock'] > [data-testid='stElementContainer']:has(> [data-testid='stButtonGroup']):not([data-testid='stColumn'] *) label {{
+  justify-content: center; text-align: center;
+}}
+/* Filas de tarjetas con botones (Vender, ventas, usuarios, novedades, conteo): rejilla de columnas
+   iguales y todas las tarjetas de una fila del mismo alto, con los botones abajo alineados. */
+[data-testid='stHorizontalBlock']:has(> [data-testid='stLayoutWrapper'] > [class*='st-key-tarjeta_']) {{
+  display: grid !important; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); align-items: stretch !important;
+}}
+[data-testid='stHorizontalBlock']:has(> [data-testid='stLayoutWrapper'] > [class*='st-key-caja_']) {{
+  display: grid !important; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); align-items: stretch !important;
+}}
+[data-testid='stHorizontalBlock'] > [data-testid='stLayoutWrapper']:has(> [class*='st-key-tarjeta_'], > [class*='st-key-caja_']) {{
+  width: auto !important; min-width: 0 !important; max-width: none !important; height: 100%;
+}}
+[class*='st-key-tarjeta_'], [class*='st-key-caja_'] {{ height: 100%; }}
+[class*='st-key-tarjeta_'] > :last-child, [class*='st-key-caja_'] > :last-child {{ margin-top: auto; }}
+[class*='st-key-tarjeta_'] [data-testid='stMarkdownContainer'] {{ text-align: center; }}
 .lq-cabecera {{
-  background: #FFFFFF; color: {TEXTO}; border: 1px solid {BORDE}; border-left: 6px solid {AZUL};
-  border-radius: 14px; padding: 1rem 1.4rem; margin: 0 0 1.2rem 0;
-  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  background: #FFFFFF; color: {TEXTO}; border: 1px solid {BORDE}; border-top: 5px solid {AZUL};
+  border-radius: 14px; padding: 1rem 1.4rem; margin: 0 0 1.2rem 0; text-align: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .45rem;
   box-shadow: 0 1px 3px rgba(15, 23, 42, .06);
 }}
 .lq-cabecera h1 {{ color: #111827; font-size: 2rem; margin: 0; padding: 0; line-height: 1.15; }}
@@ -145,14 +198,15 @@ CSS = f"""
   [data-testid='stHeading'] h2 {{ font-size: 1.3rem; }}
   [data-testid='stHeading'] h3 {{ font-size: 1.12rem; }}
   [data-testid='stMetricValue'] {{ font-size: 1.4rem; }}
-  [class*='st-key-metricas_'] > [data-testid='stElementContainer'] {{ flex-basis: 8.5rem !important; min-width: 8.5rem; }}
+  [class*='st-key-metricas_'] {{ grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem !important; }}
+  [data-testid='stMain'] [data-testid='stMetric'] {{ padding: .7rem .5rem; }}
   [data-testid='stMetricLabel'] p {{ font-size: .9rem; }}
   [data-testid='stBaseButton-primary'], [data-testid='stBaseButton-secondary'],
   [data-testid='stBaseButton-primaryFormSubmit'], [data-testid='stBaseButton-secondaryFormSubmit'] {{
     min-height: 2.6rem;
   }}
   [data-testid='stTextInputRootElement'] input {{ font-size: 1rem; }}
-  .lq-cabecera {{ padding: .65rem .9rem; margin-bottom: .6rem; border-left-width: 5px; flex-wrap: wrap; gap: .35rem; }}
+  .lq-cabecera {{ padding: .65rem .9rem; margin-bottom: .6rem; border-top-width: 4px; gap: .3rem; }}
   .lq-cabecera h1 {{ font-size: 1.4rem; }}
   .lq-cabecera .lq-sub {{ font-size: .88rem; }}
   .lq-cabecera .lq-chip {{ font-size: .8rem; padding: .15rem .6rem; }}
@@ -171,6 +225,17 @@ CSS = f"""
   /* Tarjetas de Vender: dos por fila, sin desbordar. */
   [data-testid='stLayoutWrapper']:has(> [class*='st-key-tarjeta_']) {{
     flex: 1 1 calc(50% - .5rem) !important; min-width: 0; max-width: none;
+  }}
+  /* Rejillas en celular: Vender y ventas de a dos tarjetas iguales; el resto, una por fila. */
+  [data-testid='stHorizontalBlock']:has(> [data-testid='stLayoutWrapper'] > [class*='st-key-tarjeta_']),
+  [data-testid='stHorizontalBlock']:has(> [data-testid='stLayoutWrapper'] > [class*='st-key-caja_venta_']) {{
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }}
+  [data-testid='stHorizontalBlock']:has(> [data-testid='stLayoutWrapper'] > [class*='st-key-caja_']):not(:has(> [data-testid='stLayoutWrapper'] > [class*='st-key-caja_venta_'])) {{
+    grid-template-columns: minmax(0, 1fr);
+  }}
+  [data-testid='stMain'] [data-testid='stVerticalBlock'] > [data-testid='stElementContainer'] > :is([data-testid='stButton'], [data-testid='stDownloadButton'], [data-testid='stFormSubmitButton']) button {{
+    min-width: 13rem;
   }}
 }}
 </style>

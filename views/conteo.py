@@ -10,6 +10,7 @@ import streamlit as st
 from core import centro
 from views.contexto import Ctx, cop, ejecutar, inventario
 from views.tarjetas import INFO, PELIGRO, Fila, Tarjeta, filas, html_tarjeta, registros
+from views.ui import fila_metricas
 
 
 @st.fragment
@@ -37,7 +38,7 @@ def render(ctx: Ctx) -> None:
     plan = centro.planear_conteo(inv, conteos)
     faltan = int(plan.loc[plan["valor_diferencia"] < 0, "valor_diferencia"].sum())
     sobran = int(plan.loc[plan["valor_diferencia"] > 0, "valor_diferencia"].sum())
-    c = st.columns(3)
+    c = [fila_metricas("conteo")] * 3
     c[0].metric("Productos con diferencia", len(plan), border=True)
     c[1].metric("Faltante (a costo)", cop(-faltan), border=True)
     c[2].metric("Sobrante (a costo)", cop(sobran), border=True)
