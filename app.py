@@ -6,8 +6,23 @@ from pathlib import Path
 import streamlit as st
 
 from core import auditoria, auth, permisos, schema
+from core import novedades as nov
 from core.storage import ConflictoError
-from views import ajustes, caja, centro, inicio, inventario, reportes, sava_info, turno, usuarios, vender, ventas
+from views import (
+    ajustes,
+    caja,
+    centro,
+    inicio,
+    inventario,
+    mis_ventas,
+    novedades,
+    reportes,
+    sava_info,
+    turno,
+    usuarios,
+    vender,
+    ventas,
+)
 from views.contexto import estado_guardado, hay_nube, obtener_ctx, secreto, secreto_tabla
 from views.ui import encabezado, estilos, pie_sava, sello_sava
 
@@ -106,6 +121,12 @@ def _login_clave_unica(ctx, nombre: str) -> None:
             st.error("Clave incorrecta.")
 
 
+def _titulo_novedades(ctx) -> str:
+    """«Novedades (3)» cuando hay avisos de los vendedores por revisar."""
+    n = len(nov.pendientes(ctx.store.tabla(schema.NOVEDADES)))
+    return f"Novedades ({n})" if n else "Novedades"
+
+
 def main() -> None:
     ctx = obtener_ctx()
     nombre = ctx.cfg.get("negocio.nombre", "Estanco La Quinta")
@@ -143,9 +164,11 @@ def main() -> None:
         "hoy": (lambda: inicio.render(ctx), "Hoy", ":material/today:"),
         "vender": (lambda: vender.render(ctx), "Vender", ":material/point_of_sale:"),
         "turno": (lambda: turno.render(ctx), "Mi turno", ":material/schedule:"),
+        "mis_ventas": (lambda: mis_ventas.render(ctx), "Mis ventas", ":material/badge:"),
         "inventario": (lambda: inventario.render(ctx), "Inventario", ":material/inventory_2:"),
         "centro": (lambda: centro.render(ctx), "Centro de inventario", ":material/monitor_heart:"),
         "ventas": (lambda: ventas.render(ctx), "Ventas", ":material/receipt_long:"),
+        "novedades": (lambda: novedades.render(ctx), _titulo_novedades(ctx), ":material/campaign:"),
         "caja": (lambda: caja.render(ctx), "Cuadre de caja", ":material/payments:"),
         "reportes": (lambda: reportes.render(ctx), "Reportes e IA", ":material/insights:"),
         "usuarios": (lambda: usuarios.render(ctx), "Usuarios", ":material/group:"),

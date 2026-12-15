@@ -24,7 +24,7 @@ def render(ctx: Ctx) -> None:
 
 def _usuarios(ctx: Ctx) -> None:
     df = usuarios.lista(ctx.store)
-    st.caption("Cada trabajador entra con su propio usuario y clave. **Vendedor** solo ve Vender; "
+    st.caption("Cada trabajador entra con su propio usuario y clave. **Vendedor** ve Vender, Mi turno y Mis ventas; "
                "**Administrador** y **Maestro SAVA** ven todo el panel. Las claves se guardan cifradas: nadie puede leerlas, "
                "solo cambiarlas.")
     if df.empty:

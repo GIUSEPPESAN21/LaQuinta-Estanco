@@ -9,7 +9,7 @@ from core import schema
 from core.timeutil import local_date, now_utc
 from core.ventas import anular_venta, enlace_whatsapp, recibo_texto
 from views.contexto import Ctx, cop, ejecutar
-from views.tarjetas import AVISO, INFO, PELIGRO, Fila, Tarjeta, fecha_corta, filas, html_tarjeta, registros
+from views.tarjetas import AVISO, INFO, NEUTRO, PELIGRO, Fila, Tarjeta, fecha_corta, filas, html_tarjeta, registros
 from views.ui import encabezado, fila_metricas
 
 
@@ -78,6 +78,8 @@ def html_venta(venta: dict) -> str:
         ets.append(("Anulada", PELIGRO))
     if int(venta["descuento"]):
         ets.append((f"Descuento {cop(venta['descuento'])}", AVISO))
+    if venta.get("vendedor"):
+        ets.append((str(venta["vendedor"]), NEUTRO))
     t = Tarjeta(f"V-{int(venta['id'])}", f"{fecha_corta(venta['fecha_local'])} · {venta['hora_local']}",
                 etiquetas=ets, cifra=("total", cop(venta["total"])))
     return html_tarjeta(t).replace('class="lq-tj"', 'class="lq-tj lq-tj-plana"', 1)

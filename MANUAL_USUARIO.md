@@ -1,8 +1,9 @@
 # Manual de uso · Estanco La Quinta
 
 ## Entrar
-Cada persona entra con su usuario y su clave. El **administrador** ve todo el panel. El **vendedor** solo ve
-**Vender**: cobra ventas, pero no cambia precios ni inventario, no anula ventas y no ve reportes. Su nombre y
+Cada persona entra con su usuario y su clave. El **administrador** ve todo el panel. El **vendedor** ve
+**Vender**, **Mi turno** y **Mis ventas**: cobra ventas, abre y cierra su turno de caja y deja avisos, pero no cambia precios ni inventario, no anula ventas (las
+pide) y no ve reportes. Su nombre y
 perfil aparecen en la barra lateral. Después de 5 claves erradas, ese usuario espera 15 minutos. Para crear o
 quitar un usuario, escriba a SAVA.
 
@@ -29,6 +30,21 @@ quitar un usuario, escriba a SAVA.
    Si la cuenta lleva más unidades de las que hay en el sistema, no deja cobrar: registre la entrada de
    mercancía o corrija el conteo en Inventario.
 6. Puede enviar el recibo por WhatsApp. El recibo es interno; la factura electrónica se hace con su facturador.
+
+## Mis ventas (vendedor)
+- Arriba: cuánto vendió **usted** hoy, cuántas ventas y cuánto en efectivo. Solo cuenta sus ventas.
+- **Mis ventas de hoy**: toque «Ver» para reenviar el recibo o **pedir anulación** con el motivo. La venta no se
+  anula hasta que el administrador la apruebe.
+- **Avisar al administrador**: «Se está acabando un producto» (elija el producto) o «Nota para el equipo» (se acabó
+  el hielo, un cliente encargó…). Las notas las ve también el que recibe el siguiente turno.
+- **Mis avisos**: si el administrador ya los vio, aprobó o rechazó, con su respuesta.
+
+## Novedades (administrador)
+- **Por revisar**: los avisos de los vendedores. Una anulación pedida se aprueba con «Anular venta» (los productos
+  vuelven al inventario) o se rechaza con una respuesta. Faltantes y notas se marcan como vistos.
+  El número entre paréntesis en el menú dice cuántos avisos esperan.
+- **Ventas por vendedor**: cuánto vendió cada uno el día que elija.
+- **Historial**: los avisos ya resueltos de los últimos 7 días, con quién los revisó.
 
 ## Inventario
 - **Existencias**: qué hay, qué está bajo el mínimo y qué está agotado. Se descarga en Excel.

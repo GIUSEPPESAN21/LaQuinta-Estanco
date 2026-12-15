@@ -24,6 +24,7 @@ CONFIG = "config"
 USUARIOS = "usuarios"
 BITACORA = "bitacora"
 TURNOS = "turnos"
+NOVEDADES = "novedades"
 
 COLUMNAS: dict[str, list[str]] = {
     PRODUCTOS: [
@@ -130,6 +131,11 @@ COLUMNAS: dict[str, list[str]] = {
     USUARIOS: ["usuario", "nombre", "rol", "clave", "activo", "creado_por", "creado_utc", "actualizado_utc"],
     # Quién cambió qué: una fila por cada guardado hecho con sesión iniciada.
     BITACORA: ["id", "fecha_utc", "fecha_local", "hora_local", "usuario", "rol", "accion"],
+    # Lo que el vendedor le deja al administrador: faltantes, notas del turno y anulaciones pedidas.
+    NOVEDADES: [
+        "id", "fecha_utc", "fecha_local", "hora_local", "usuario", "tipo", "sku", "venta_id", "texto",
+        "estado", "resuelto_por", "resuelto_utc", "respuesta",
+    ],
     CONFIG: ["clave", "valor"],
 }
 
@@ -168,6 +174,7 @@ COLUMNAS_ENTERAS: dict[str, set[str]] = {
     },
     USUARIOS: {"activo"},
     BITACORA: {"id"},
+    NOVEDADES: {"id", "venta_id"},
     CONFIG: set(),
 }
 

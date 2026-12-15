@@ -44,9 +44,11 @@ PANTALLAS: dict[str, str] = {
     "hoy": VER_METRICAS,
     "vender": VENDER,
     "turno": MANEJAR_TURNO,
+    "mis_ventas": VENDER,  # las ventas propias del día y los avisos al administrador
     "inventario": GESTIONAR_INVENTARIO,
     "centro": GESTIONAR_INVENTARIO,
     "ventas": ANULAR_VENTA,
+    "novedades": ANULAR_VENTA,  # lo que reportan los vendedores; aprueba o rechaza anulaciones
     "caja": CUADRE_CAJA,
     "reportes": VER_METRICAS,
     "usuarios": GESTIONAR_USUARIOS,
