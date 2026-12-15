@@ -144,7 +144,7 @@ def test_vendedor_pide_anular_y_el_admin_aprueba(store_con_productos):
 def test_admin_rechaza_y_la_venta_no_cambia(store_con_productos):
     s = store_con_productos
     v = _vender(s, "ana")
-    n = nov.reportar(s, nov.ANULACION, "me equivoqué", venta_id=v["id"], rol=VENDEDOR, usuario="ana")
+    n = nov.reportar(s, nov.ANULACION, "me equivoqué", venta_id=v["id"], rol=VENDEDOR, usuario="ana", ahora=AHORA)
     nov.resolver(s, n["id"], False, "la venta está bien", rol=ADMIN, usuario="jefe")
     assert s.tabla(schema.VENTAS).iloc[-1]["estado"] == "activa"
     assert s.tabla(schema.NOVEDADES).iloc[0]["estado"] == nov.RECHAZADA
