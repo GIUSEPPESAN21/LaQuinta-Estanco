@@ -128,7 +128,9 @@ COLUMNAS: dict[str, list[str]] = {
         "nota_revision",
     ],
     # Usuarios creados desde el programa. `clave` es solo la huella PBKDF2, nunca la clave.
-    USUARIOS: ["usuario", "nombre", "rol", "clave", "activo", "creado_por", "creado_utc", "actualizado_utc"],
+    USUARIOS: ["usuario", "nombre", "rol", "clave", "activo", "creado_por", "creado_utc", "actualizado_utc",
+               # Datos de contacto de la persona (opcionales): se editan en Usuarios → Editar.
+               "telefono", "documento", "correo", "cargo", "nota"],
     # Quién cambió qué: una fila por cada guardado hecho con sesión iniciada.
     BITACORA: ["id", "fecha_utc", "fecha_local", "hora_local", "usuario", "rol", "accion"],
     # Lo que el vendedor le deja al administrador: faltantes, notas del turno y anulaciones pedidas.

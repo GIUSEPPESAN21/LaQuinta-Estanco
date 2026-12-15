@@ -1,5 +1,20 @@
 # Cambios
 
+## 1.2.0 · 2026-12-15 · gestión completa de usuarios
+- **Usuarios** es ahora una pantalla interactiva: resumen arriba (activos, administración, vendedores,
+  desactivados), búsqueda que responde mientras se escribe y filtros por perfil y estado.
+- Cada persona se ve en una tarjeta con sus iniciales, perfil, estado, teléfono, documento, correo y su último
+  cambio. **Editar** abre una ventana con *Datos*, *Clave*, *Perfil y acceso* y *Actividad*.
+- Ya se puede **corregir el nombre** y guardar **cargo, teléfono, documento, correo y una nota** de cada
+  persona. El usuario para entrar no cambia, para que la bitácora siga diciendo quién hizo qué.
+- **Nuevo usuario** propone el usuario a partir del nombre (Ana Gómez → `ana.gomez`) y avisa si ya existe.
+- Barra de **seguridad de la clave** al crear o cambiar una clave (muy corta, muy fácil, débil, aceptable,
+  buena, muy segura). Las claves siguen guardándose solo como huella cifrada.
+- Si el administrador le corrige el nombre a alguien que tiene la sesión abierta, esa persona sigue adentro y
+  ve su nombre nuevo (antes la sacaba del programa). Cambiar el perfil o desactivar sí la saca, como antes.
+- La base guarda cinco columnas nuevas en la hoja `usuarios` (telefono, documento, correo, cargo, nota). Las
+  bases que no las tienen abren igual y las agregan solas al guardar.
+
 ## 1.1.0 · 2026-12-15 · Metas diarias del vendedor
 - **Novedades → Ventas por vendedor → Metas diarias de los vendedores**: el administrador le pone a cada vendedor
   cuánto debería vender en un día (0 = sin meta). Se guardan en la hoja `config` (claves `meta.diaria.<usuario>`),

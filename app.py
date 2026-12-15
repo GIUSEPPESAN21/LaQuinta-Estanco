@@ -136,13 +136,17 @@ def main() -> None:
         pie_sava()
         return
     directorio = _directorio(ctx)
-    vigente = directorio.usuarios.get(usuario.usuario, (None,))[0] == usuario
+    actual = directorio.usuarios.get(usuario.usuario, (None,))[0]
+    vigente = actual is not None and actual.rol == usuario.rol
     if directorio.activo and not vigente and not st.session_state.get("clave_unica"):
         # Le quitaron el acceso, lo desactivaron o le cambiaron el perfil: vuelve a entrar.
         st.session_state.clear()
         _login(ctx, nombre)
         pie_sava()
         return
+    if vigente and actual != usuario:
+        # Le corrigieron el nombre en Usuarios: sigue adentro y se ve el nombre nuevo.
+        st.session_state["usuario"] = usuario = actual
     ctx.rol = usuario.rol
     ctx.usuario = usuario.usuario
     ctx.reservados = frozenset(auth.cargar_usuarios(secreto_tabla("USUARIOS")).usuarios)
