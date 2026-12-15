@@ -5,12 +5,13 @@ from datetime import timedelta
 
 import streamlit as st
 
+from core import metas, schema, usuarios
 from core import novedades as nov
-from core import schema
+from core.permisos import CONFIGURAR_NEGOCIO, VENDEDOR, puede
 from core.timeutil import local_date, now_utc
 from views.contexto import Ctx, cop, ejecutar
 from views.mis_ventas import NOMBRE_ESTADO, TONO_ESTADO, titulo_aviso
-from views.tarjetas import AVISO, INFO, PELIGRO, Fila, Tarjeta, filas, html_tarjeta, registros
+from views.tarjetas import AVISO, INFO, OK, PELIGRO, Fila, Tarjeta, filas, html_tarjeta, registros
 from views.ui import encabezado, fila_metricas
 
 _TONO_TIPO = {nov.FALTANTE: AVISO, nov.NOTA: INFO, nov.ANULACION: PELIGRO}
@@ -86,15 +87,48 @@ def _resolver(ctx: Ctx, nid: int, aprobar: bool, respuesta: str, exito: str) -> 
 def _por_vendedor(ctx: Ctx, hoy) -> None:
     dia = st.date_input("Día", value=hoy, max_value=hoy, format="DD/MM/YYYY", key="dia_vendedores")
     tabla = nov.por_vendedor(ctx.store.tabla(schema.VENTAS), dia)
+    cfg = ctx.store.tabla(schema.CONFIG)
     if tabla.empty:
         st.info("No hay ventas ese día.")
-        return
-    filas(registros(tabla), lambda r: Fila(
-        str(r["vendedor"]),
-        f"{int(r['num'])} venta{'s' if int(r['num']) != 1 else ''}"
-        + (f" · descuentos {cop(r['descuentos'])}" if int(r["descuentos"]) else ""),
-        cop(r["total"])))
-    st.caption("Ventas activas (sin anuladas). Las ventas de antes de esta versión salen como «Sin registrar».")
+    else:
+        filas(registros(tabla), lambda r: _fila_vendedor(cfg, r))
+        st.caption("Ventas activas (sin anuladas). Las ventas de antes de esta versión salen como «Sin registrar».")
+    if puede(ctx.rol, CONFIGURAR_NEGOCIO):
+        _form_metas(ctx, cfg)
+
+
+def _fila_vendedor(cfg, r: dict) -> Fila:
+    num = int(r["num"])
+    detalle = f"{num} venta{'s' if num != 1 else ''}"
+    if int(r["descuentos"]):
+        detalle += f" · descuentos {cop(r['descuentos'])}"
+    a = metas.avance(cfg, str(r["vendedor"]), int(r["total"]))
+    etiqueta = None
+    if a.tiene_meta:
+        detalle += f" · meta {cop(a.meta)}"
+        etiqueta = (f"{a.porcentaje} % de la meta", OK if a.cumplida else AVISO)
+    return Fila(str(r["vendedor"]), detalle, cop(r["total"]), etiqueta=etiqueta)
+
+
+def _form_metas(ctx: Ctx, cfg) -> None:
+    gente = usuarios.lista(ctx.store)
+    gente = gente[(gente["rol"] == VENDEDOR) & (gente["activo"].astype(int) == 1)]
+    with st.expander("Metas diarias de los vendedores", icon=":material/flag:"):
+        if gente.empty:
+            st.caption("No hay vendedores activos.")
+            return
+        actuales = metas.metas(cfg)
+        with st.form("form_metas", border=False):
+            st.caption("Cuánto debería vender cada uno en un día. Déjela en 0 para no ponerle meta.")
+            nuevas = {}
+            for g in registros(gente):
+                u = str(g["usuario"])
+                nombre = f"{g['nombre']} ({u})" if g["nombre"] else u
+                nuevas[u] = st.number_input(nombre, min_value=0, max_value=metas.MAXIMA, step=10_000,
+                                            value=int(actuales.get(u, 0)), key=f"meta_{u}")
+            if st.form_submit_button("Guardar metas", type="primary"):
+                if ejecutar(lambda: metas.guardar_metas(ctx.store, nuevas, rol=ctx.rol) or True, "Metas guardadas"):
+                    st.rerun()
 
 
 def _fila_historial(ctx: Ctx, n: dict) -> Fila:

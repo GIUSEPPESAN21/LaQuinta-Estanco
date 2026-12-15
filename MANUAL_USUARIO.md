@@ -32,7 +32,8 @@ quitar un usuario, escriba a SAVA.
 6. Puede enviar el recibo por WhatsApp. El recibo es interno; la factura electrónica se hace con su facturador.
 
 ## Mis ventas (vendedor)
-- Arriba: cuánto vendió **usted** hoy, cuántas ventas y cuánto en efectivo. Solo cuenta sus ventas.
+- Arriba: cuánto vendió **usted** hoy, cuántas ventas y cuánto en efectivo. Solo cuenta sus ventas. Si el
+  administrador le puso meta, una barra muestra cuánto lleva y cuánto le falta.
 - **Mis ventas de hoy**: toque «Ver» para reenviar el recibo o **pedir anulación** con el motivo. La venta no se
   anula hasta que el administrador la apruebe.
 - **Avisar al administrador**: «Se está acabando un producto» (elija el producto) o «Nota para el equipo» (se acabó
@@ -43,7 +44,8 @@ quitar un usuario, escriba a SAVA.
 - **Por revisar**: los avisos de los vendedores. Una anulación pedida se aprueba con «Anular venta» (los productos
   vuelven al inventario) o se rechaza con una respuesta. Faltantes y notas se marcan como vistos.
   El número entre paréntesis en el menú dice cuántos avisos esperan.
-- **Ventas por vendedor**: cuánto vendió cada uno el día que elija.
+- **Ventas por vendedor**: cuánto vendió cada uno el día que elija y qué porcentaje de su meta cumplió. Abajo,
+  en «Metas diarias de los vendedores», se pone o se cambia la meta de cada uno (0 = sin meta).
 - **Historial**: los avisos ya resueltos de los últimos 7 días, con quién los revisó.
 
 ## Inventario
