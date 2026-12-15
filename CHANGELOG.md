@@ -1,5 +1,20 @@
 # Cambios
 
+## 1.0.0 · 2026-12-15 · Lanzamiento en Estanco La Quinta
+- Programa en operación con datos reales: con la base fuera del modo demostración, Ajustes ya no muestra
+  «Cargar datos de demostración» ni «Empezar con datos reales», así nadie borra la base real por error.
+- Reúne el cuadre por turno (0.14.0) y Mis ventas y Novedades (0.15.0).
+
+## 0.15.0 · 2026-12-15 · Mis ventas del vendedor y Novedades
+- **Mis ventas** (vendedor y administrador): lo que vendí hoy (total, cuántas, efectivo y otros medios), mis ventas
+  del día con el recibo, **pedir anulación** con motivo, **avisar que un producto se acaba** y **notas para el
+  equipo**, y el estado de mis avisos con la respuesta del administrador.
+- **Novedades** (administrador): avisos por revisar con el número en el menú, aprobar o rechazar anulaciones
+  (aprobar anula la venta y devuelve el stock; si la caja de ese día o el turno de la venta ya se cerró, no deja
+  y el aviso sigue por revisar con la explicación), ventas por vendedor del día e historial de 7 días.
+- Hoja nueva `novedades` en la base; las bases existentes la crean solas al guardar.
+- En Ventas, cada venta muestra el usuario que la registró.
+
 ## 0.14.0 · 2026-12-15 · turno de caja del vendedor
 - Nueva pantalla **Mi turno** (todos los perfiles): el vendedor abre el turno con la base del cajón, anota las
   salidas de efectivo de su turno y lo cierra escribiendo el efectivo que contó. Un turno que pasa de la

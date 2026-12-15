@@ -112,6 +112,7 @@ def registrar_venta(
     """Registra la venta y descuenta el stock. Devuelve la fila de la venta.
 
     Queda anotada con quien vendió (`usuario`) y con el turno de caja abierto (ver `core.turnos`).
+    Cada vendedor ve sus ventas del día en «Mis ventas» y el administrador ve cuánto vendió cada uno.
     """
     requerir(rol, VENDER)
     ahora = ahora or now_utc()

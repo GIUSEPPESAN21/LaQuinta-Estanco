@@ -75,7 +75,8 @@ def test_clave_unica_de_siempre_sigue_funcionando():
     assert at.session_state["usuario"].rol == "admin"
 
 
-@pytest.mark.parametrize("modulo", ["inicio", "vender", "turno", "inventario", "ventas", "caja", "reportes", "ajustes"])
+@pytest.mark.parametrize("modulo", ["inicio", "vender", "turno", "mis_ventas", "inventario", "ventas", "novedades", "caja",
+                                    "reportes", "ajustes"])
 def test_cada_pantalla_carga(modulo):
     _vista(modulo)
 
@@ -314,3 +315,19 @@ def test_sava_datos_oficiales():
     assert "%20" in sava.enlace_soporte("Estanco La Quinta", "Vender")
     assert "$" not in sava.pie_promocional() and "IA" in sava.pie_promocional()  # sin precios
     assert [s.nombre for s in sava.SERVICIOS] == ["SAVA Stock", "SAVA NFC", "SAVA Setup", "SAVA Care"]
+
+
+def test_ajustes_sin_botones_de_demo_con_datos_reales():
+    at = AppTest.from_string(_PLANTILLA.format(modulo="ajustes").replace(
+        "demo.cargar_demo(s)", "demo.cargar_demo(s)\n    demo.empezar_en_limpio(s, True)"), default_timeout=90)
+    at.run()
+    assert not at.exception, at.exception
+    etiquetas = [b.label for b in at.button]
+    assert "Cargar datos de demostración" not in etiquetas
+    assert "Empezar con datos reales" not in etiquetas
+    assert any("Programa en operación" in c.value for c in at.caption)
+
+
+def test_ajustes_con_demo_muestra_sus_opciones():
+    at = _vista("ajustes")
+    assert any(b.label == "Empezar con datos reales" for b in at.button)
