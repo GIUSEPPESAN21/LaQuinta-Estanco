@@ -1,6 +1,14 @@
 # Cambios
 
-## 1.4.0 · 2026-12-15 · todo centrado y con las mismas medidas
+## 1.4.0 · 2026-12-15 · todo centrado, mismas medidas y recibo en imagen
+- **Recibo en imagen (PNG) para WhatsApp**, pedido por el cliente: comprobante de venta con el nombre, la
+  dirección, la ciudad, el NIT y el WhatsApp del negocio (los que estén en Ajustes), número V-…, fecha y hora,
+  quién atendió, forma de pago, detalle con cantidad, valor unitario y total, subtotal, descuento, TOTAL,
+  recibido y cambio, y el mensaje del pie. Dice «Documento no válido como factura electrónica» (SAVA no emite
+  factura DIAN). Las ventas anuladas salen con sello rojo «ANULADA». Al terminar una venta se ve la imagen y el
+  botón **Descargar recibo en imagen**; también en el detalle de Ventas y de Mis ventas. El botón verde abre
+  WhatsApp con el resumen; la imagen se adjunta en ese chat (un navegador no puede adjuntarla solo).
+  Se dibuja en `core/recibo_png.py` con las mismas letras de la app; no cambia la base.
 - **Encabezado de cada pantalla centrado**: título, subtítulo y etiqueta al centro, con la franja azul arriba.
 - **Títulos de sección, notas cortas y pestañas al centro** en todas las pantallas (Hoy, Vender, Inventario,
   Centro de inventario, Ventas, Novedades, Cuadre de caja, Reportes, Usuarios, Ajustes).

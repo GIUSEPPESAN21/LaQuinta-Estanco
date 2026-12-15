@@ -45,7 +45,7 @@ Los botones llevan directo a Existencias filtrado en agotados, a Conteo o al ped
 5. Marque que verificó la mayoría de edad y pulse **Cobrar**.
    Si la cuenta lleva más unidades de las que hay en el sistema, no deja cobrar: registre la entrada de
    mercancía o corrija el conteo en Inventario.
-6. Puede enviar el recibo por WhatsApp. El recibo es interno; la factura electrónica se hace con su facturador.
+6. Toque **Descargar recibo en imagen** y adjunte la imagen en el chat que abre **Abrir WhatsApp del cliente**. El recibo es interno; la factura electrónica se hace con su facturador.
 
 ## Mis ventas (vendedor)
 - Arriba: cuánto vendió **usted** hoy, cuántas ventas y cuánto en efectivo. Solo cuenta sus ventas. Si el

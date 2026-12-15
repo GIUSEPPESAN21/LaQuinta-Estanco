@@ -9,8 +9,8 @@ from core import metas, schema
 from core import novedades as nov
 from core.inventario import etiqueta
 from core.timeutil import hora_colombiana, local_date, now_utc
-from core.ventas import enlace_whatsapp, recibo_texto
 from views.contexto import Ctx, cop, ejecutar, productos_activos
+from views.recibo import botones_recibo
 from views.tarjetas import AVISO, INFO, NEUTRO, OK, PELIGRO, Fila, fecha_corta, filas, registros
 from views.ui import encabezado, fila_metricas
 from views.ventas import html_venta
@@ -95,8 +95,7 @@ def _detalle(ctx: Ctx, venta: dict) -> None:
     items = items[items["venta_id"] == vid]
     st.markdown(html_venta(venta), unsafe_allow_html=True)
     filas(registros(items), lambda i: Fila(i["nombre"], f"{int(i['unidades'])} und.", cop(i["total_linea"])))
-    texto = recibo_texto(venta, items, ctx.cfg)
-    st.link_button("Reenviar recibo por WhatsApp", enlace_whatsapp(texto), icon=":material/send:", width="stretch")
+    botones_recibo(venta, items, ctx.cfg, clave="mis_ventas")
     if venta["estado"] == "anulada":
         st.error(f"Anulada. Motivo: {venta['motivo_anulacion']}")
         return
