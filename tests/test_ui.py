@@ -166,6 +166,19 @@ def test_inicio_avisa_precios_de_ejemplo():
     assert any("precios y costos del catálogo todavía son los de ejemplo" in w.value for w in at.warning)
 
 
+def test_hoy_resume_los_agotados_sin_lista_roja():
+    at = AppTest.from_string(_PLANTILLA.format(modulo="inicio").replace(
+        "demo.cargar_demo(s)", "demo.cargar_demo(s); demo.empezar_en_limpio(s, True)"), default_timeout=90)
+    at.run()
+    assert not at.exception, at.exception
+    agotados = next(m for m in at.metric if m.label == "Agotados")
+    assert int(agotados.value) > 0
+    aviso = " ".join(str(h.proto) for h in at.get("html") if "lq-aviso" in str(h.proto))
+    assert f"<b>{agotados.value}</b> productos en cero" in aviso and "lq-et-peligro" in aviso
+    assert not any(e.value.startswith("Agotados:") for e in at.error)  # la lista roja de antes
+    assert any("Inventario → Conteo" in c.value for c in at.caption)  # casi todo en cero: falta contar
+
+
 def test_vendedor_no_registra_codigos_y_stock_cero_no_cobra():
     at = _vista("vender")  # perfil vendedor
     at.text_input(key="buscar_producto").input("7702049000016").run()
@@ -201,6 +214,7 @@ def test_salida_de_caja_desde_la_interfaz():
 def test_entrada_de_varios_productos_desde_la_interfaz():
     at = AppTest.from_string(_PLANTILLA.format(modulo="inventario").replace(
         "en_la_nube=False)", "en_la_nube=False, rol='admin')"), default_timeout=90)
+    at.session_state["inv_tab"] = "Entrada de mercancía"
     at.run()
     for k in (0, 1):
         caja = at.selectbox(key="sel_entrada")
@@ -230,12 +244,41 @@ def test_maestro_de_los_secrets_entra_y_ve_usuarios():
 
 
 def test_centro_de_inventario_abre_todas_las_pestanas():
+    from views import centro
+
     at = AppTest.from_string(_PLANTILLA.format(modulo="centro").replace(
         "en_la_nube=False)", "en_la_nube=False, rol='admin')"), default_timeout=90)
     at.run()
     assert not at.exception, at.exception
-    assert len(at.tabs) == 5
+    assert [t.label for t in at.tabs] == centro.PESTANAS
     assert any(m.label == "Salud del inventario" for m in at.metric)
+    # Pestañas perezosas: cada una se arma solo cuando se abre, y todas abren sin error.
+    for pestana in centro.PESTANAS[1:]:
+        at.session_state["centro_tab"] = pestana
+        at.run()
+        assert not at.exception, (pestana, at.exception)
+    assert not any(m.label == "Salud del inventario" for m in at.metric)
+
+
+def test_inventario_abre_todas_las_pestanas_una_a_la_vez():
+    from views import inventario
+
+    at = AppTest.from_string(_PLANTILLA.format(modulo="inventario").replace(
+        "en_la_nube=False)", "en_la_nube=False, rol='admin')"), default_timeout=90)
+    at.run()
+    assert [t.label for t in at.tabs] == inventario.PESTANAS
+    assert not any(n.label == "Contado" for n in at.number_input)  # Conteo no se arma si no está abierto
+    for pestana in inventario.PESTANAS:
+        at.session_state["inv_tab"] = pestana
+        at.run()
+        assert not at.exception, (pestana, at.exception)
+    # Productos: crear y editar en una sola pestaña.
+    at.session_state["inv_tab"] = "Productos"
+    at.run()
+    assert at.selectbox(key="sel_editar") is not None
+    at.session_state["prod_modo"] = "Crear un producto"
+    at.run()
+    assert any(b.label == "Crear producto" for b in at.button)
 
 
 def test_acerca_de_sava_y_pie_en_cada_pantalla():
@@ -249,7 +292,7 @@ def test_acerca_de_sava_y_pie_en_cada_pantalla():
     pie = [str(h.proto) for h in at.get("html") if "lq-pie" in str(h.proto)]
     assert pie and sava.WHATSAPP in pie[0]
     barra = " ".join(c.value for c in at.sidebar.caption)
-    assert sava.TELEFONO in barra and "derechos reservados" in barra and sava.CORREO in barra
+    assert sava.TELEFONO in barra and "derechos reservados" in barra  # correo, sede y redes: en «Acerca de SAVA»
 
 
 def test_pagina_acerca_de_sava():
@@ -289,3 +332,27 @@ def test_ajustes_sin_botones_de_demo_con_datos_reales():
 def test_ajustes_con_demo_muestra_sus_opciones():
     at = _vista("ajustes")
     assert any(b.label == "Empezar con datos reales" for b in at.button)
+
+
+def test_hoy_lleva_al_pedido_del_proveedor():
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.run()
+    _entrar(at, "admin", "demo1234")
+    boton = next(b for b in at.button if b.label.startswith("Armar el pedido completo"))
+    boton.click().run()
+    assert not at.exception, at.exception
+    assert at.session_state["centro_tab"] == "Pedido al proveedor"
+    assert any(m.label == "Costo aproximado del pedido" for m in at.metric)
+
+
+def test_existencias_filtra_agotados_desde_hoy():
+    at = AppTest.from_string(_PLANTILLA.format(modulo="inventario").replace(
+        "demo.cargar_demo(s)", "demo.cargar_demo(s); demo.empezar_en_limpio(s, True)").replace(
+        "en_la_nube=False)", "en_la_nube=False, rol='admin')"), default_timeout=90)
+    at.session_state["exist_estados"] = ["Agotado"]  # lo que deja el botón «Ver agotados» de Hoy
+    at.run()
+    assert not at.exception, at.exception
+    assert at.multiselect(key="exist_estados").value == ["Agotado"]
+    html = "".join(m.value for m in at.markdown)
+    assert "lq-et-peligro" in html and "lq-et-ok" not in html
+

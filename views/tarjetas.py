@@ -65,6 +65,11 @@ def _etiqueta(texto: str, tono_: str) -> str:
     return f'<span class="lq-et lq-et-{tono_}">{_t(texto)}</span>'
 
 
+def html_etiquetas(etiquetas: Sequence[tuple[str, str]]) -> str:
+    """Varias etiquetas (texto, tono) seguidas, ya escapadas."""
+    return "".join(_etiqueta(x, y) for x, y in etiquetas)
+
+
 def html_tarjeta(t: Tarjeta) -> str:
     cab = f'<div class="lq-tj-tit">{_t(t.titulo)}</div>'
     if t.subtitulo:
@@ -73,7 +78,7 @@ def html_tarjeta(t: Tarjeta) -> str:
     if t.cifra is not None:
         cifra = (f'<div class="lq-tj-cifra"><b>{_t(t.cifra[1])}</b>'
                  f'<span>{_t(t.cifra[0])}</span></div>')
-    ets = "".join(_etiqueta(x, y) for x, y in t.etiquetas)
+    ets = html_etiquetas(t.etiquetas)
     ets = f'<div class="lq-tj-ets">{ets}</div>' if ets else ""
     datos = "".join(f"<div><dt>{_t(k)}</dt><dd>{_t(v)}</dd></div>" for k, v in t.datos)
     datos = f'<dl class="lq-tj-datos">{datos}</dl>' if datos else ""
@@ -173,7 +178,7 @@ def unidades(n: object, singular: str = "und.", plural: str = "und.") -> str:
 
 # --------------------------------------------- tarjetas que se repiten en varias pantallas
 def tarjeta_pedido(r: dict, cop: Callable[[object], str]) -> Tarjeta:
-    """Un producto del pedido sugerido (Inventario → Qué pedir y Centro de inventario → Pedido)."""
+    """Un producto del pedido sugerido (Centro de inventario → Pedido al proveedor)."""
     stock, minimo = int(r["stock"]), int(r["stock_minimo"])
     ets = [("Agotado", PELIGRO)] if stock <= 0 else ([("Bajo mínimo", AVISO)] if stock <= minimo else [])
     paq = int(r.get("pedir_paquetes") or 0)

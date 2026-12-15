@@ -30,6 +30,11 @@ crea y los edita el administrador en el menú **Usuarios**.
 - SAVA tiene su propio usuario con perfil **Maestro SAVA**: puede lo mismo que el administrador y sirve para
   dar soporte y corregir fallas.
 
+## Hoy (administrador)
+Ventas del día comparadas con el mismo día de la semana pasada, lo más vendido y, a la derecha, el inventario:
+cuántos productos están agotados (por categoría), los que **se venden y no hay**, y **Qué pedir primero**.
+Los botones llevan directo a Existencias filtrado en agotados, a Conteo o al pedido completo.
+
 ## Vender
 1. Escanee el código de barras (se agrega 1 unidad sola) o escriba parte del nombre: «aguila lata», «antioqueño media».
    Si el lector lee un código que el programa no conoce, al administrador le pregunta qué producto es y lo guarda;
@@ -61,11 +66,12 @@ crea y los edita el administrador en el menú **Usuarios**.
 
 ## Inventario
 - **Existencias**: qué hay, qué está bajo el mínimo y qué está agotado. Se descarga en Excel.
-- **Qué pedir**: cantidad sugerida según lo que se vende y el mínimo de cada producto.
 - **Entrada de mercancía**: agregue cada producto de la factura del proveedor (por unidad o por paquete, con su
   costo; puede buscarlo pasando el código por el lector) y guarde todo junto. Si algo falla, no entra nada.
-- **Ajuste por conteo**: cuando el conteo no coincide (botella rota, merma), con el motivo.
-- **Nuevo / Editar producto**.
+- **Conteo**: escriba en «Contado» lo que hay de verdad. Sirve para un solo producto (botella rota, merma:
+  búsquelo por nombre) o para contar una categoría entera. Muestra la diferencia en unidades y en pesos y guarda
+  todos los ajustes juntos, con el motivo.
+- **Productos**: crear un producto nuevo o editar uno (precio, costo, mínimo, código, desactivarlo).
 - **Códigos de barras**: elija el producto y páselo por el lector para guardar su código real.
 - **Carga masiva**: descargue *mis productos actuales*, corrija precios, costos y conteo en Excel y súbala.
   Lo que ya existe se actualiza y lo nuevo se crea. Deje `stock_inicial` vacío para no tocar el stock.
@@ -74,10 +80,9 @@ crea y los edita el administrador en el menú **Usuarios**.
 - **Salud del inventario**: cuántos días le alcanza cada producto y qué se agota primero. Empiece por los
   que dicen «Agotado» o «Se agota pronto».
 - **Kardex**: elija un producto y vea todo lo que entró y salió. Sirve para explicar una diferencia.
-- **Toma de inventario**: escriba en «Contado» lo que hay de verdad; el programa muestra la diferencia en
-  pesos y guarda todos los ajustes juntos.
 - **Precios por categoría**: cuando el proveedor sube la lista, ponga el porcentaje y revise la vista previa.
-- **Pedido al proveedor**: copie el texto y péguelo en el chat del proveedor.
+- **Pedido al proveedor**: elija cuántos días de ventas mirar y para cuántos días quiere mercancía; copie el
+  texto y péguelo en el chat del proveedor. En **Hoy**, «Armar el pedido completo» lo abre directo.
 
 ## Mi turno (vendedor)
 1. Al llegar, cuente el sencillo del cajón y pulse **Abrir turno** con esa base.
@@ -102,7 +107,7 @@ Al cerrar, escriba la base con la que abrió y el efectivo contado. El programa 
 - Después de cerrar la caja de un día ya no se pueden anular ventas de ese día ni registrar salidas. Si devuelve
   plata de una venta de un día cerrado, regístrela como salida de hoy y haga un ajuste de inventario.
 
-## Reportes e IA
+## Reportes
 Elija el periodo y vea ventas, utilidad, horas fuertes y productos estrella. Descargue el informe en PDF.
 
 ## Ventas

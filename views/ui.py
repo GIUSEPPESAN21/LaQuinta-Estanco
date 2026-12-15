@@ -121,6 +121,14 @@ CSS = f"""
 .lq-fl-tit {{ font-weight: 600; color: #111827; overflow-wrap: anywhere; }}
 .lq-fl-det {{ font-size: .82rem; color: {TEXTO_SUAVE}; }}
 .lq-fl-val {{ font-weight: 700; color: #111827; white-space: nowrap; }}
+/* Cifras con dígitos del mismo ancho: los montos quedan alineados en listas y tarjetas. */
+[data-testid='stMetricValue'], .lq-fl-val, .lq-tj-cifra b {{ font-variant-numeric: tabular-nums; }}
+.lq-cabecera h1, [data-testid='stHeading'] h1 {{ font-family: Poppins, Inter, sans-serif; letter-spacing: -.01em; }}
+/* Aviso corto de agotados en Hoy: número grande y etiquetas por categoría, nunca una lista larga en rojo. */
+.lq-aviso {{ background: #FFF7F7; border: 1px solid #F8D4D4; border-radius: 14px; padding: .75rem .9rem; margin: .2rem 0 .3rem; }}
+.lq-aviso-tit {{ color: #111827; font-weight: 600; margin-bottom: .45rem; }}
+.lq-aviso-tit b {{ color: #B91C1C; font-size: 1.35rem; font-variant-numeric: tabular-nums; margin-right: .15rem; }}
+.lq-aviso-tit span {{ color: {TEXTO_SUAVE}; font-weight: 500; font-size: .88rem; }}
 /* Tarjetas con botones o casillas (ventas, toma de inventario): rejilla que llena la fila. */
 [data-testid='stLayoutWrapper']:has(> [class*='st-key-caja_']) {{
   flex: 1 1 240px !important; min-width: 240px; max-width: 420px;
@@ -189,16 +197,16 @@ _RAIZ = Path(__file__).resolve().parent.parent / "assets"
 
 
 def sello_sava(fondo_oscuro: bool = True) -> None:
-    """Datos de SAVA al final de la barra lateral (y en Ajustes): logo, contacto y derechos reservados."""
+    """Sello corto de SAVA al final de la barra lateral: logo, soporte por WhatsApp y derechos.
+
+    El resto de los datos (correo, sede, redes, web) está en la página «Acerca de SAVA».
+    """
     oscuro = fondo_oscuro and BARRA_LATERAL_OSCURA
     logo = _RAIZ / ("sava-claro.png" if oscuro else "sava-oscuro.png")
-    st.image(str(logo), width=96)
+    st.image(str(logo), width=84)
     st.caption(
-        f"Desarrollado por **{sava.EMPRESA}** · {sava.LEMA}  \n"
+        f"Desarrollado por **{sava.EMPRESA}**  \n"
         f":material/call: [WhatsApp {sava.TELEFONO}]({sava.enlace_whatsapp()})  \n"
-        f":material/mail: {sava.CORREO}  \n"
-        f":material/location_on: {sava.SEDE} · {sava.ZONA}  \n"
-        f"[@{sava.INSTAGRAM_USUARIO}]({sava.INSTAGRAM}) · [savasoftware.streamlit.app]({sava.WEB})  \n"
         f"{sava.DERECHOS}. Todos los derechos reservados."
     )
 

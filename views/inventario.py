@@ -1,4 +1,4 @@
-"""Inventario: existencias, qué pedir, entradas, ajustes, productos y carga masiva."""
+"""Inventario: existencias, entradas, conteo, productos, códigos de barras y carga masiva."""
 from __future__ import annotations
 
 import io
@@ -11,7 +11,6 @@ from core.centro import MARGEN_BAJO_PCT
 from core.inventario import (
     LineaEntrada,
     ProductoNuevo,
-    ajustar_stock,
     asignar_codigo,
     cargar_catalogo,
     crear_producto,
@@ -20,8 +19,9 @@ from core.inventario import (
     registrar_entradas,
 )
 from core.money import DineroInvalidoError, parse_pesos
-from views.contexto import Ctx, cop, ejecutar, inventario, pedido, stock
-from views.tarjetas import AVISO, Fila, Tarjeta, filas, registros, tarjeta_pedido, tarjetas, tono
+from views import conteo
+from views.contexto import Ctx, cop, ejecutar, inventario, stock
+from views.tarjetas import AVISO, Fila, Tarjeta, filas, registros, tarjetas, tono
 from views.tarjetas import filas as lista_filas
 from views.ui import encabezado, fila_metricas
 
@@ -53,26 +53,20 @@ def _selector(ctx: Ctx, key: str, solo_activos: bool = True):
     return p[p["sku"] == opciones[elegido]].iloc[0]
 
 
+# El pedido vive en Centro de inventario → Pedido al proveedor (con días, categorías y texto para WhatsApp).
+PESTANAS = ["Existencias", "Entrada de mercancía", "Conteo", "Productos", "Códigos de barras", "Carga masiva"]
+
+
 def render(ctx: Ctx) -> None:
-    encabezado("Inventario", "Qué hay, qué falta y qué pedir")
-    t = st.tabs(["Existencias", "Qué pedir", "Entrada de mercancía", "Ajuste por conteo", "Nuevo producto",
-                 "Editar producto", "Códigos de barras", "Carga masiva"])
-    with t[0]:
-        _existencias(ctx)
-    with t[1]:
-        _pedido(ctx)
-    with t[2]:
-        _entrada(ctx)
-    with t[3]:
-        _ajuste(ctx)
-    with t[4]:
-        _nuevo(ctx)
-    with t[5]:
-        _editar(ctx)
-    with t[6]:
-        _codigos(ctx)
-    with t[7]:
-        _carga(ctx)
+    encabezado("Inventario", "Qué hay, qué entra y qué se cuenta")
+    # Pestañas perezosas: solo se arma la abierta. Con 621 productos, armar las seis en cada clic era
+    # lo que hacía lenta esta pantalla.
+    pestanas = st.tabs(PESTANAS, key="inv_tab", on_change="rerun")
+    for pestana, pintar in zip(pestanas, (_existencias, _entrada, conteo.render, _productos, _codigos, _carga),
+                               strict=True):
+        if pestana.open:
+            with pestana:
+                pintar(ctx)
 
 
 def _existencias(ctx: Ctx) -> None:
@@ -84,7 +78,7 @@ def _existencias(ctx: Ctx) -> None:
     c4.metric("Agotados", int((inv["estado"] == "Agotado").sum()), border=True)
     f1, f2, f3 = st.columns([1, 1, 1.4])
     cats = f1.multiselect("Categoría", sorted(inv["categoria"].unique()), placeholder="Todas")
-    estados = f2.multiselect("Estado", ["OK", "Bajo mínimo", "Agotado"], placeholder="Todos")
+    estados = f2.multiselect("Estado", ["OK", "Bajo mínimo", "Agotado"], placeholder="Todos", key="exist_estados")
     texto = f3.text_input("Buscar", placeholder="Nombre o código")
     vista = inv
     if cats:
@@ -123,19 +117,6 @@ def _tarjeta_producto(r: dict) -> Tarjeta:
         datos=datos,
         nota=f"Código {r['sku']}" + (f" · barras {codigo}" if codigo else ""),
     )
-
-
-def _pedido(ctx: Ctx) -> None:
-    st.caption("Sugerido = stock mínimo + venta diaria promedio de los últimos 14 días × 7 días de cobertura, "
-               "menos lo que hay.")
-    ped = pedido(ctx)
-    if ped.empty:
-        st.success("No hay nada que pedir por ahora.")
-        return
-    st.metric("Costo aproximado del pedido", cop(int(ped["costo_estimado"].sum())))
-    tarjetas(registros(ped), lambda r: tarjeta_pedido(r, cop), "pedido_inv", por_pagina=12)
-    st.download_button("Descargar pedido en Excel", lambda: _excel(ped, "pedido"), "pedido_sugerido.xlsx",
-                       icon=":material/download:")
 
 
 _LINEAS = "entrada_lineas"
@@ -206,23 +187,6 @@ def _entrada(ctx: Ctx) -> None:
         st.rerun()
 
 
-def _ajuste(ctx: Ctx) -> None:
-    st.caption("Use esto cuando el conteo físico no coincide: botella rota, merma, consumo o error.")
-    p = _selector(ctx, "sel_ajuste")
-    if p is None:
-        return
-    hay = stock(ctx).get(p["sku"], 0)
-    with st.form("form_ajuste", clear_on_submit=True):
-        st.markdown(f"El sistema dice que hay **{hay}**.")
-        contado = st.number_input("¿Cuántas hay en realidad?", min_value=0, max_value=100000, value=int(max(hay, 0)))
-        motivo = st.text_input("Motivo", placeholder="Ej.: botella rota al descargar")
-        if st.form_submit_button("Guardar ajuste", type="primary"):
-            dif = ejecutar(lambda: ajustar_stock(ctx.store, p["sku"], int(contado), motivo, rol=ctx.rol))
-            if dif is not None:
-                st.toast(f"Ajuste guardado ({dif:+d} unidades)")
-                st.rerun()
-
-
 def _form_producto(prefijo: str, base: dict | None = None) -> dict | None:
     b = base or {}
     c1, c2 = st.columns(2)
@@ -266,6 +230,15 @@ def _form_producto(prefijo: str, base: dict | None = None) -> dict | None:
     }
 
 
+def _productos(ctx: Ctx) -> None:
+    modo = st.segmented_control("Qué quiere hacer", ["Editar un producto", "Crear un producto"],
+                                default="Editar un producto", key="prod_modo", label_visibility="collapsed")
+    if modo == "Crear un producto":
+        _nuevo(ctx)
+    else:
+        _editar(ctx)
+
+
 def _nuevo(ctx: Ctx) -> None:
     datos = _form_producto("nuevo")
     stock_inicial = st.number_input("Stock inicial (unidades)", min_value=0, max_value=100000, value=0)
@@ -281,6 +254,7 @@ def _nuevo(ctx: Ctx) -> None:
 def _editar(ctx: Ctx) -> None:
     p = _selector(ctx, "sel_editar", solo_activos=False)
     if p is None:
+        st.caption("Elija el producto para cambiar precio, costo, mínimo, código o desactivarlo.")
         return
     datos = _form_producto(f"ed_{p['sku']}", p.to_dict())
     activo = st.toggle("Producto activo (se puede vender)", value=int(p["activo"]) == 1, key=f"act_{p['sku']}")
@@ -329,7 +303,7 @@ def _carga(ctx: Ctx) -> None:
         "Para poner el inventario real: descargue **sus productos actuales**, corrija precio y costo, "
         "escriba en *stock_inicial* lo que contó en el estante (vacío = no tocar el stock) y súbala aquí. "
         "Los productos que ya existen se actualizan; los nuevos se crean. Lo que no vendan, desactívelo "
-        "en Editar producto."
+        "en Productos."
     )
     productos = ctx.store.tabla(schema.PRODUCTOS)
     c1, c2 = st.columns(2)

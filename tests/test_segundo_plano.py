@@ -37,7 +37,8 @@ def test_confirma_al_instante_y_agrupa_guardados():
     inicio = time.perf_counter()
     for k in range(5):
         _agregar(s, k)
-    assert time.perf_counter() - inicio < 0.45  # 5 guardados directos tardarían 2,5 s
+    # 5 guardados directos tardarían 2,5 s; el margen cubre las máquinas lentas de GitHub (antes 0,45 s fallaba allí).
+    assert time.perf_counter() - inicio < 1.5
     assert len(s.tabla(schema.CONFIG)) == 5
     assert s.estado_sync().pendiente
     assert s.esperar_guardado(5)
@@ -52,7 +53,11 @@ def test_reintenta_si_la_red_falla():
     s = Store(b, guardar_en_segundo_plano=True)
     s.cargar()
     _agregar(s, 1)
-    time.sleep(0.1)
+    # El primer intento falla enseguida; el reintento espera 2 s, así que hay tiempo de ver el error
+    # aunque la máquina de pruebas sea lenta (antes se miraba a los 0,1 s y fallaba en GitHub).
+    limite = time.perf_counter() + 1.5
+    while not s.estado_sync().error and time.perf_counter() < limite:
+        time.sleep(0.02)
     assert s.estado_sync().error
     assert s.esperar_guardado(10)
     assert s.estado_sync().error is None
