@@ -10,7 +10,7 @@ from views.ui import encabezado, sello_sava
 
 
 def render(ctx: Ctx) -> None:
-    encabezado("Ajustes", "Datos del negocio, respaldo y demostración")
+    encabezado("Ajustes", "Datos del negocio y respaldo" if not ctx.es_demo else "Datos del negocio, respaldo y demostración")
 
     st.subheader("Datos del negocio", anchor=False)
     with st.form("negocio"):
@@ -53,9 +53,18 @@ def render(ctx: Ctx) -> None:
         ctx.store.cargar()
         st.rerun()
 
-    st.subheader("Demostración", anchor=False)
     if ctx.es_demo:
-        st.info("La base tiene datos de demostración: precios de ejemplo y 30 días de ventas simuladas.")
+        _demostracion(ctx)
+    else:
+        st.caption("Programa en operación con datos reales: las opciones de demostración están desactivadas.")
+
+    _acerca()
+
+
+def _demostracion(ctx: Ctx) -> None:
+    """Solo mientras la base está en modo demostración: con datos reales no hay botón que la borre."""
+    st.subheader("Demostración", anchor=False)
+    st.info("La base tiene datos de demostración: precios de ejemplo y 30 días de ventas simuladas.")
     with st.expander("Opciones de demostración"):
         st.markdown("**Cargar datos de demostración** reemplaza TODA la base con el catálogo y ventas simuladas.")
         ok_demo = st.checkbox("Entiendo que se reemplaza toda la base", key="ok_demo")
@@ -73,6 +82,8 @@ def render(ctx: Ctx) -> None:
             if ejecutar(lambda: demo.empezar_en_limpio(ctx.store, conservar) or True, "Listo para operar"):
                 st.rerun()
 
+
+def _acerca() -> None:
     st.subheader("Acerca del programa", anchor=False)
     with st.container(border=True):
         izq, der = st.columns([1, 2.2], vertical_alignment="center")

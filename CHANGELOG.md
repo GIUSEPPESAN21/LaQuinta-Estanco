@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.0.0 · 2026-12-15 · Lanzamiento en Estanco La Quinta
+- Programa en operación con datos reales: con la base fuera del modo demostración, Ajustes ya no muestra
+  «Cargar datos de demostración» ni «Empezar con datos reales», así nadie borra la base real por error.
+- Reúne el cuadre por turno (0.14.0) y Mis ventas y Novedades (0.15.0).
+
 ## 0.15.0 · 2026-12-15 · Mis ventas del vendedor y Novedades
 - **Mis ventas** (vendedor y administrador): lo que vendí hoy (total, cuántas, efectivo y otros medios), mis ventas
   del día con el recibo, **pedir anulación** con motivo, **avisar que un producto se acaba** y **notas para el
