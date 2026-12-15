@@ -50,7 +50,22 @@ quitar un usuario, escriba a SAVA.
 - **Precios por categoría**: cuando el proveedor sube la lista, ponga el porcentaje y revise la vista previa.
 - **Pedido al proveedor**: copie el texto y péguelo en el chat del proveedor.
 
+## Mi turno (vendedor)
+1. Al llegar, cuente el sencillo del cajón y pulse **Abrir turno** con esa base.
+2. Venda normal. Si saca plata del cajón (proveedor, hielo, domicilio, retiro del dueño), anótela en
+   **Salidas de efectivo** de su turno.
+3. Al irse, cuente todo el efectivo del cajón (con la base), escríbalo y pulse **Cerrar turno**. El programa le
+   dice si cuadra, sobra o falta.
+- Solo hay un turno abierto a la vez: el siguiente vendedor abre el suyo cuando el anterior cerró.
+- Si el administrador encendió la regla, no se puede vender sin abrir el turno.
+
 ## Cuadre de caja
+**Pestaña Turnos** (administrador): el turno abierto en vivo (ventas, salidas y efectivo esperado), cada turno
+cerrado con su diferencia, y la revisión: elija el turno, vea sus ventas y salidas y pulse **Marcar como
+revisado** (con una nota si hubo faltante). Si un vendedor se fue sin cerrar, ciérrelo desde ahí con el conteo.
+En **Reglas del turno** decide si el vendedor debe abrir turno para vender y si cuenta a ciegas.
+
+**Pestaña Cierre del día**:
 Al cerrar, escriba la base con la que abrió y el efectivo contado. El programa dice si cuadra, sobra o falta.
 - **Salidas de efectivo**: si saca plata del cajón (pago a un proveedor, hielo, un domicilio, retiro del dueño),
   regístrela el mismo día en Cuadre de caja. Se resta del efectivo esperado. Una salida mal escrita se puede borrar

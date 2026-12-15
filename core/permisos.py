@@ -25,22 +25,25 @@ CONFIGURAR_NEGOCIO = "configurar_negocio"
 VER_METRICAS = "ver_metricas"
 GESTIONAR_USUARIOS = "gestionar_usuarios"
 VER_BITACORA = "ver_bitacora"
+# Abrir y cerrar el propio turno de caja y anotar salidas del cajón durante ese turno.
+MANEJAR_TURNO = "manejar_turno"
 
 _ADMIN = frozenset({
     VENDER, GESTIONAR_INVENTARIO, ANULAR_VENTA, CUADRE_CAJA, CONFIGURAR_NEGOCIO, VER_METRICAS,
-    GESTIONAR_USUARIOS, VER_BITACORA,
+    GESTIONAR_USUARIOS, VER_BITACORA, MANEJAR_TURNO,
 })
 
 CAPACIDADES: dict[str, frozenset[str]] = {
     MAESTRO: _ADMIN,  # igual al administrador
     ADMIN: _ADMIN,
-    VENDEDOR: frozenset({VENDER}),
+    VENDEDOR: frozenset({VENDER, MANEJAR_TURNO}),
 }
 
 # Pantallas del menú (url_path) y la capacidad que pide cada una.
 PANTALLAS: dict[str, str] = {
     "hoy": VER_METRICAS,
     "vender": VENDER,
+    "turno": MANEJAR_TURNO,
     "inventario": GESTIONAR_INVENTARIO,
     "centro": GESTIONAR_INVENTARIO,
     "ventas": ANULAR_VENTA,

@@ -6,8 +6,8 @@ from datetime import date, datetime
 
 import pandas as pd
 
-from core import schema
-from core.permisos import CUADRE_CAJA, requerir
+from core import schema, turnos
+from core.permisos import CUADRE_CAJA, MANEJAR_TURNO, puede, requerir
 from core.storage import Store, Transaccion
 from core.textos import limpiar
 from core.timeutil import BOGOTA, local_date, now_utc, to_iso_utc
@@ -72,6 +72,10 @@ def cerrar_caja(
             raise CajaError(f"{nombre} debe ser un entero en pesos, cero o mayor.")
     with store.transaction(f"Cierre de caja {dia.isoformat()}") as tx:
         _exigir_abierta(tx, dia.isoformat())
+        t = turnos.turno_abierto(tx.tabla(schema.TURNOS))
+        if t is not None and str(t["fecha_local"]) <= dia.isoformat():
+            raise CajaError(f"El turno de {t['nombre'] or t['usuario']} sigue abierto. Ciérrelo antes de "
+                            "cerrar la caja del día.")
         r = resumen_dia(tx.tabla(schema.VENTAS), dia, tx.tabla(schema.SALIDAS_CAJA))
         esperado = r.esperado(base_inicial)
         fila = {
@@ -103,9 +107,13 @@ def _exigir_abierta(tx: Transaccion, fecha_local: str) -> None:
 
 # ------------------------------------------------------------- salidas
 def registrar_salida(store: Store, valor: int, concepto: str, nota: str = "",
-                     ahora: datetime | None = None, *, rol: str) -> dict:
-    """Plata que sale del cajón (proveedor, hielo, retiro). Solo en el día de hoy y con la caja abierta."""
-    requerir(rol, CUADRE_CAJA)
+                     ahora: datetime | None = None, *, rol: str, usuario: str = "") -> dict:
+    """Plata que sale del cajón (proveedor, hielo, retiro). Solo en el día de hoy y con la caja abierta.
+
+    El administrador la anota siempre; el vendedor, solo con su turno abierto. Queda en el turno abierto.
+    """
+    if not puede(rol, CUADRE_CAJA):
+        requerir(rol, MANEJAR_TURNO)
     ahora = ahora or now_utc()
     if isinstance(valor, bool) or not isinstance(valor, int) or valor <= 0:
         raise CajaError("El valor de la salida debe ser un entero en pesos mayor que cero.")
@@ -117,6 +125,7 @@ def registrar_salida(store: Store, valor: int, concepto: str, nota: str = "",
     hoy = local_date(ahora).isoformat()
     with store.transaction(f"Salida de caja {valor}") as tx:
         _exigir_abierta(tx, hoy)
+        turno_id = turnos.turno_para_salida(tx, rol, usuario)
         fila = {
             "id": tx.siguiente_id(schema.SALIDAS_CAJA),
             "fecha_utc": to_iso_utc(ahora),
@@ -125,18 +134,31 @@ def registrar_salida(store: Store, valor: int, concepto: str, nota: str = "",
             "concepto": concepto,
             "valor": valor,
             "nota": nota,
+            "usuario": limpiar(usuario, 60),
+            "turno_id": turno_id,
         }
         tx.agregar(schema.SALIDAS_CAJA, [fila])
     return fila
 
 
-def borrar_salida(store: Store, salida_id: int, *, rol: str) -> None:
-    """Corrige una salida mal escrita, mientras la caja de ese día siga abierta."""
-    requerir(rol, CUADRE_CAJA)
+def borrar_salida(store: Store, salida_id: int, *, rol: str, usuario: str = "") -> None:
+    """Corrige una salida mal escrita, mientras la caja de ese día y su turno sigan abiertos.
+
+    El vendedor solo borra las salidas de su propio turno abierto.
+    """
+    admin = puede(rol, CUADRE_CAJA)
+    if not admin:
+        requerir(rol, MANEJAR_TURNO)
     with store.transaction(f"Borra salida {salida_id}") as tx:
         salidas = tx.tabla(schema.SALIDAS_CAJA)
         fila = salidas[salidas["id"] == salida_id]
         if fila.empty:
             raise CajaError(f"No existe la salida {salida_id}.")
         _exigir_abierta(tx, str(fila.iloc[0]["fecha_local"]))
+        turno_id = int(fila.iloc[0]["turno_id"])
+        turnos.exigir_turno_abierto(tx, turno_id, "esta salida")
+        if not admin:
+            propio = turnos.turno_de(tx.tabla(schema.TURNOS), usuario)
+            if propio is None or int(propio["id"]) != turno_id:
+                raise CajaError("Solo puede borrar las salidas de su propio turno abierto.")
         tx.reemplazar(schema.SALIDAS_CAJA, salidas[salidas["id"] != salida_id])

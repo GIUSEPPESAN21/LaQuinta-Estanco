@@ -15,7 +15,7 @@ from urllib.parse import quote
 
 import pandas as pd
 
-from core import schema
+from core import schema, turnos
 from core.inventario import etiqueta, stock_por_sku
 from core.money import format_cop
 from core.permisos import ANULAR_VENTA, VENDER, requerir
@@ -107,8 +107,12 @@ def registrar_venta(
     ahora: datetime | None = None,
     *,
     rol: str,
+    usuario: str = "",
 ) -> dict:
-    """Registra la venta y descuenta el stock. Devuelve la fila de la venta."""
+    """Registra la venta y descuenta el stock. Devuelve la fila de la venta.
+
+    Queda anotada con quien vendió (`usuario`) y con el turno de caja abierto (ver `core.turnos`).
+    """
     requerir(rol, VENDER)
     ahora = ahora or now_utc()
     if not items:
@@ -123,6 +127,7 @@ def registrar_venta(
         raise VentaError("El valor recibido debe ser un entero en pesos.")
 
     with store.transaction("Venta") as tx:
+        turno_id = turnos.turno_para_venta(tx, rol, usuario)
         productos = tx.tabla(schema.PRODUCTOS)
         lineas = cotizar(productos, items)
         subtotal = sum(linea.total_linea for linea in lineas)
@@ -165,6 +170,8 @@ def registrar_venta(
             "estado": "activa",
             "motivo_anulacion": "",
             "nota": limpiar(nota),
+            "usuario": limpiar(usuario, 60),
+            "turno_id": turno_id,
         }
         tx.agregar(schema.VENTAS, [venta])
         tx.agregar(
@@ -225,6 +232,7 @@ def anular_venta(store: Store, venta_id: int, motivo: str, ahora: datetime | Non
             # Anularla cambiaría un cuadre ya firmado: la devolución se registra hoy como salida de caja.
             raise VentaError(f"La caja del {dia} ya se cerró. Si devolvió la plata, regístrela como salida de "
                              "caja de hoy y haga un ajuste de inventario por las unidades.")
+        turnos.exigir_turno_abierto(tx, int(ventas.at[idx[0], "turno_id"]), f"la venta V-{venta_id}")
         ventas.at[idx[0], "estado"] = "anulada"
         ventas.at[idx[0], "motivo_anulacion"] = motivo
         tx.reemplazar(schema.VENTAS, ventas)
