@@ -291,8 +291,10 @@ def test_acerca_de_sava_y_pie_en_cada_pantalla():
     assert not at.exception, at.exception
     pie = [str(h.proto) for h in at.get("html") if "lq-pie" in str(h.proto)]
     assert pie and sava.WHATSAPP in pie[0]
-    barra = " ".join(c.value for c in at.sidebar.caption)
-    assert sava.TELEFONO in barra and "derechos reservados" in barra  # correo, sede y redes: en «Acerca de SAVA»
+    assert "a tu negocio para hacerlo crecer" in pie[0] and "svm-pie" in pie[0]  # tarjeta de marca con el lema
+    barra = " ".join(str(h.proto) for h in at.sidebar.get("html"))
+    assert "svm-lateral" in barra and sava.WHATSAPP in barra and sava.INSTAGRAM in barra
+    assert "para hacerlo crecer" in barra and "savasoftware.streamlit.app" in barra and "2026 SAVA Software" in barra
 
 
 def test_pagina_acerca_de_sava():
@@ -398,3 +400,18 @@ def test_mas_de_7_horas_sin_uso_cierra_la_sesion():
     at.session_state["_uso"] = int(time.time()) - 7 * 3600 - 60
     at.run()
     assert "usuario" not in at.session_state
+
+
+def test_marca_sava_tarjeta():
+    from core import sava
+    from views import marca
+
+    assert sava.LEMA == "SAVA lleva la tecnología a tu negocio para hacerlo crecer"
+    pie = marca.bloque_html("data:image/png;base64,AAAA")
+    for texto in ("SAVA Software", "tecnología a tu negocio", "savasoftware.streamlit.app", "WhatsApp", "Instagram"):
+        assert texto in pie
+    assert f"https://wa.me/{sava.WHATSAPP}?text=" in pie and "https://www.instagram.com/savasoftware" in pie
+    assert pie.count("target='_blank'") == 3 and "svm-pie" in pie and "svm-derechos" not in pie
+    lateral = marca.bloque_html("", lateral=True, derechos=True)
+    assert "svm-lateral" in lateral and "<img class='svm-logo'" not in lateral and sava.DERECHOS in lateral
+    assert "IA para pymes" not in pie + marca.CSS  # el lema viejo no vuelve

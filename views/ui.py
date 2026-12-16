@@ -5,12 +5,15 @@ Solo se usan selectores `data-testid` estables de Streamlit.
 """
 from __future__ import annotations
 
+import base64
+from functools import cache
 from html import escape
 from pathlib import Path
 
 import streamlit as st
 
 from core import sava
+from views import marca
 
 AZUL = "#1D4ED8"
 AZUL_SUAVE = "#EEF3FF"
@@ -38,7 +41,7 @@ CSS = f"""
 .lq-boton-wa:hover {{ background: #0E7A40; }}
 .lq-boton-wa:active {{ transform: translateY(1px); }}
 .lq-compartir-msg {{ font-size: .88rem; color: #166534; text-align: center; min-height: 0; }}
-.lq-pie {{ margin-top: 2.5rem; padding: .9rem 1rem; border-top: 1px solid {BORDE}; text-align: center;
+.lq-pie {{ margin-top: .7rem; padding: .2rem 1rem; text-align: center;
   color: {TEXTO_SUAVE}; font-size: .88rem; line-height: 1.5; }}
 .lq-pie a {{ color: {AZUL}; font-weight: 600; text-decoration: none; white-space: nowrap; }}
 .lq-pie .lq-pie-der {{ font-size: .8rem; margin-top: .25rem; opacity: .85; }}
@@ -264,7 +267,7 @@ CSS = f"""
 
 
 def estilos() -> None:
-    st.html(CSS)
+    st.html(CSS + marca.CSS)
 
 
 def fila_metricas(clave: str):
@@ -282,29 +285,26 @@ def encabezado(titulo: str, subtitulo: str = "", etiqueta: str = "") -> None:
 _RAIZ = Path(__file__).resolve().parent.parent / "assets"
 
 
-def sello_sava(fondo_oscuro: bool = True) -> None:
-    """Sello corto de SAVA al final de la barra lateral: logo, soporte por WhatsApp y derechos.
+@cache
+def _logo_blanco() -> str:
+    """Logo de SAVA para fondo oscuro como data-URI (se lee una sola vez)."""
+    return "data:image/png;base64," + base64.b64encode((_RAIZ / "sava-claro.png").read_bytes()).decode("ascii")
 
-    El resto de los datos (correo, sede, redes, web) está en la página «Acerca de SAVA».
+
+def sello_sava(fondo_oscuro: bool = True) -> None:
+    """Tarjeta de SAVA al final de la barra lateral: logo, nombre, lema, enlace y botones de WhatsApp e Instagram.
+
+    El resto de los datos (correo, sede, redes) está en la página «Acerca de SAVA».
     """
-    oscuro = fondo_oscuro and BARRA_LATERAL_OSCURA
-    logo = _RAIZ / ("sava-claro.png" if oscuro else "sava-oscuro.png")
-    st.image(str(logo), width=170)
-    st.caption(
-        f"Desarrollado por **{sava.EMPRESA}**  \n"
-        f":material/call: [WhatsApp {sava.TELEFONO}]({sava.enlace_whatsapp()})  \n"
-        f"{sava.DERECHOS}. Todos los derechos reservados."
-    )
+    st.html(marca.bloque_html(_logo_blanco(), lateral=True, derechos=True))
 
 
 def pie_sava() -> None:
-    """Pie de cada pantalla: una línea de promoción de SAVA con su WhatsApp."""
+    """Pie de cada pantalla: tarjeta de SAVA y una línea con lo que hace SAVA."""
     st.html(
-        "<div class='lq-pie'>"
-        f"<span>{escape(sava.pie_promocional())}</span> "
-        f"<a href='{escape(sava.enlace_whatsapp('Hola SAVA, vi su programa y quiero información para mi negocio. Mi negocio y ciudad: '))}' "
-        f"target='_blank' rel='noopener noreferrer'>Escríbanos al WhatsApp {escape(sava.TELEFONO)}</a>"
+        marca.bloque_html(_logo_blanco())
+        + "<div class='lq-pie'>"
+        f"<span>{escape(sava.pie_promocional())}</span>"
         f"<div class='lq-pie-der'>{escape(sava.DERECHOS)}. Todos los derechos reservados.</div>"
         "</div>"
     )
-
