@@ -1,5 +1,22 @@
 # Cambios
 
+## 1.5.0 · 2026-12-16 · recibo en imagen directo a WhatsApp, sesión que no se cierra y más rapidez
+- **Enviar imagen por WhatsApp** (botón verde, gratis, sin servicios externos): en el celular abre la hoja de
+  compartir del teléfono; se toca WhatsApp, se elige el chat y la imagen del recibo sale con el resumen. En el
+  computador copia la imagen y abre el chat del cliente en WhatsApp Web: se pega con Ctrl+V. Si el navegador
+  no permite ninguna de las dos, descarga la imagen y abre el chat. «Descargar imagen» queda de respaldo.
+  Está al terminar una venta y en el detalle de Ventas y de Mis ventas (`core/compartir.py`).
+- **La sesión ya no se cierra al recargar la página.** Al entrar se guarda en el navegador una ficha firmada
+  (no lleva la clave). Se cierra sola con más de 7 horas sin uso. Si la usaron seguido, a las 7 horas aparece
+  el aviso «recargue la página e inicie sesión de nuevo» y media hora después se cierra. «Salir» anula la
+  ficha, y también deja de servir si al usuario le cambian la clave, el perfil o lo desactivan. Igual para
+  administrador y vendedor (`core/sesion.py`).
+- **Más rapidez al cobrar**: registrar una venta pasa de 67 ms a 19 ms dentro del programa con dos meses de
+  datos (1.200 ventas), porque ya no se copian ni se revisan todas las tablas en cada venta, solo las que
+  cambian. Al recargar ya no se escribe «Inició sesión» en la base.
+- **Recibo más liviano**: la imagen pesa unos 30 KB en vez de 85–110 KB (paleta de 64 colores, se ve igual) y
+  se dibuja en 64 ms en vez de 103 ms; carga y se envía más rápido por datos móviles.
+
 ## 1.4.0 · 2026-12-15 · todo centrado, mismas medidas y recibo en imagen
 - **Logo de SAVA completo y nítido**: el archivo anterior venía recortado (se cortaban el ala del colibrí y la
   última A). Ahora es el logo original completo en alta resolución, más grande en la barra lateral y en

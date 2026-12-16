@@ -357,3 +357,44 @@ def test_existencias_filtra_agotados_desde_hoy():
     html = "".join(m.value for m in at.markdown)
     assert "lq-et-peligro" in html and "lq-et-ok" not in html
 
+
+
+def test_entrar_deja_ficha_de_sesion_y_salir_cierra():
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.run()
+    _entrar(at, "admin", "demo1234")
+    ficha = at.session_state["_ficha"]
+    assert (ficha.usuario, ficha.rol) == ("admin", "admin")
+    next(b for b in at.sidebar.button if b.label == "Salir").click()
+    at.run()
+    assert not at.exception, at.exception
+    assert "usuario" not in at.session_state
+    assert [t.label for t in at.text_input] == ["Usuario", "Clave"]
+
+
+def test_a_las_7_horas_avisa_y_a_las_7_y_media_cierra():
+    import time
+
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.run()
+    _entrar(at, "admin", "demo1234")
+    at.session_state["_inicio"] = int(time.time()) - 7 * 3600 - 60
+    at.run()
+    assert not at.exception, at.exception
+    assert any("7 horas" in w.value for w in at.warning)
+    assert at.session_state["usuario"].rol == "admin"  # sigue adentro: solo avisa
+    at.session_state["_inicio"] = int(time.time()) - 8 * 3600
+    at.run()
+    assert "usuario" not in at.session_state
+    assert any("7 horas" in w.value for w in at.warning)
+
+
+def test_mas_de_7_horas_sin_uso_cierra_la_sesion():
+    import time
+
+    at = AppTest.from_file(APP, default_timeout=90)
+    at.run()
+    _entrar(at, "admin", "demo1234")
+    at.session_state["_uso"] = int(time.time()) - 7 * 3600 - 60
+    at.run()
+    assert "usuario" not in at.session_state

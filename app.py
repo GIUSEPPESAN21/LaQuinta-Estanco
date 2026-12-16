@@ -1,11 +1,12 @@
 """Estanco La Quinta · SAVA Stock. Solo enrutado, sesión y acceso."""
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 import streamlit as st
 
-from core import auditoria, auth, permisos, schema
+from core import auditoria, auth, permisos, schema, sesion
 from core import novedades as nov
 from core.storage import ConflictoError
 from views import (
@@ -68,11 +69,55 @@ def _actor() -> tuple[str, str] | None:
 auditoria.registrar_proveedor(_actor)
 
 
+@st.cache_resource(show_spinner=False)
+def _anuladas() -> sesion.Anuladas:
+    """Fichas cerradas con «Salir» (válido para todas las pestañas mientras el servidor esté encendido)."""
+    return sesion.Anuladas()
+
+
+@st.cache_resource(show_spinner=False)
+def _secreto_al_azar() -> bytes:
+    import secrets
+    return secrets.token_bytes(32)
+
+
+def _secreto_firma() -> bytes:
+    """Firma de las fichas: sale de los secrets del servidor; sin secrets (demo), uno al azar."""
+    partes = (secreto("SESION_SECRETO"), secreto("GITHUB_TOKEN"), secreto("APP_PASSWORD"))
+    return sesion.secreto_desde(*partes) if any(partes) else _secreto_al_azar()
+
+
+def _ahora() -> int:
+    return int(time.time())
+
+
+def _cookie_oculta(html: str) -> None:
+    """Script de la cookie en un contenedor invisible (no ocupa espacio en la pantalla)."""
+    with st.container(key="lq_cookie"):
+        st.html(html, unsafe_allow_javascript=True)
+
+
+def _huella_actual(directorio: auth.Directorio, usuario: str, clave_unica: bool) -> str | None:
+    if clave_unica:
+        configurada = secreto("APP_PASSWORD")
+        return configurada if configurada and not directorio.activo else None
+    registro = directorio.usuarios.get(usuario)
+    return registro[1] if registro else None
+
+
 def _entrar(ctx, usuario: auth.Usuario, clave_unica: bool = False) -> None:
     st.session_state["autenticado"] = True
     st.session_state["usuario"] = usuario
     st.session_state["clave_unica"] = clave_unica
     st.session_state["intentos_fallidos"] = 0
+    ahora = _ahora()
+    guardada = _huella_actual(_directorio(ctx), usuario.usuario, clave_unica)
+    if guardada:
+        ficha = sesion.nueva(usuario.usuario, usuario.rol, guardada, ahora, clave_unica=clave_unica)
+        st.session_state["_ficha"] = ficha
+        st.session_state["_cookie_pendiente"] = sesion.firmar(ficha, _secreto_firma())
+    st.session_state["_inicio"] = ahora
+    st.session_state["_uso"] = ahora
     try:
         with ctx.store.transaction("Inició sesión"):
             pass  # solo deja la fila en la bitácora
@@ -81,11 +126,58 @@ def _entrar(ctx, usuario: auth.Usuario, clave_unica: bool = False) -> None:
     st.rerun()
 
 
+def _restaurar(ctx, nombre: str) -> bool:
+    """Al recargar la página: retoma la sesión con la ficha del navegador, si sigue siendo válida."""
+    try:
+        token = st.context.cookies.get(sesion.NOMBRE_COOKIE)
+    except Exception:  # noqa: BLE001 - sin contexto de navegador (pruebas)
+        return False
+    if not token:
+        return False
+    directorio = _directorio(ctx)
+
+    def clave_guardada(f: sesion.Ficha) -> str | None:
+        if not f.clave_unica:
+            registro = directorio.usuarios.get(f.usuario)
+            if registro is None or registro[0].rol != f.rol:
+                return None
+        return _huella_actual(directorio, f.usuario, f.clave_unica)
+
+    ahora = _ahora()
+    ficha, vencida = sesion.validar(token, _secreto_firma(), _anuladas(), clave_guardada, ahora)
+    if vencida:
+        st.session_state["_aviso_login"] = "La sesión cumplió 7 horas. Inicie sesión de nuevo."
+        st.session_state["_borrar_cookie"] = True
+    if ficha is None:
+        return False
+    usuario = auth.usuario_unico(nombre) if ficha.clave_unica else directorio.usuarios[ficha.usuario][0]
+    st.session_state.update({"autenticado": True, "usuario": usuario, "clave_unica": ficha.clave_unica,
+                             "intentos_fallidos": 0, "_ficha": ficha, "_inicio": ficha.inicio, "_uso": ahora})
+    return True
+
+
+def _salir(aviso: str = "") -> None:
+    """Cierra la sesión: anula la ficha (aunque el navegador la conserve) y borra la cookie."""
+    ficha = st.session_state.get("_ficha")
+    if ficha is not None:
+        _anuladas().anular(ficha)
+    st.session_state.clear()
+    st.session_state["_borrar_cookie"] = True
+    if aviso:
+        st.session_state["_aviso_login"] = aviso
+    st.rerun()
+
+
 def _login(ctx, nombre: str) -> None:
     _, centro, _ = st.columns([1, 1.3, 1])
     with centro:
         st.write("")
         encabezado(nombre, "Inventario y ventas · SAVA Stock")
+        aviso = st.session_state.pop("_aviso_login", "")
+        if aviso:
+            st.warning(aviso, icon=":material/schedule:")
+        if st.session_state.pop("_borrar_cookie", False):
+            _cookie_oculta(sesion.script_borrar())
         directorio = _directorio(ctx)
         if directorio.activo:
             _login_usuarios(ctx, directorio)
@@ -149,6 +241,8 @@ def _menu(paginas: dict) -> dict:
 def main() -> None:
     ctx = obtener_ctx()
     nombre = ctx.cfg.get("negocio.nombre", "Estanco La Quinta")
+    if not st.session_state.get("autenticado") and _restaurar(ctx, nombre):
+        pass  # recargó la página: sigue adentro sin volver a escribir la clave
     usuario: auth.Usuario | None = st.session_state.get("usuario")
     if not st.session_state.get("autenticado") or usuario is None:
         _login(ctx, nombre)
@@ -159,13 +253,23 @@ def main() -> None:
     vigente = actual is not None and actual.rol == usuario.rol
     if directorio.activo and not vigente and not st.session_state.get("clave_unica"):
         # Le quitaron el acceso, lo desactivaron o le cambiaron el perfil: vuelve a entrar.
-        st.session_state.clear()
-        _login(ctx, nombre)
-        pie_sava()
-        return
+        _salir()
     if vigente and actual != usuario:
         # Le corrigieron el nombre en Usuarios: sigue adentro y se ve el nombre nuevo.
         st.session_state["usuario"] = usuario = actual
+    ahora = _ahora()
+    momento = sesion.estado(st.session_state.get("_inicio", ahora), st.session_state.get("_uso", ahora), ahora)
+    if momento == sesion.CERRADA:
+        _salir("La sesión se cerró por tiempo (7 horas). Inicie sesión de nuevo.")
+    st.session_state["_uso"] = ahora
+    pendiente = st.session_state.pop("_cookie_pendiente", None)
+    if pendiente:
+        _cookie_oculta(sesion.script_guardar(pendiente, sesion.DURACION))
+    if momento == sesion.AVISO:
+        st.warning("Ya pasaron 7 horas desde que entró. Termine lo que está haciendo, recargue la página "
+                   "e inicie sesión de nuevo.", icon=":material/schedule:")
+        if st.button("Iniciar sesión de nuevo", icon=":material/login:", key="sesion_7h"):
+            _salir()
     ctx.rol = usuario.rol
     ctx.usuario = usuario.usuario
     tabla = secreto_tabla("USUARIOS")
@@ -213,8 +317,7 @@ def main() -> None:
     with st.sidebar:
         st.divider()
         if st.button("Salir", icon=":material/logout:", width="stretch"):
-            st.session_state.clear()
-            st.rerun()
+            _salir()
         sello_sava(fondo_oscuro=True)
     nav.run()
     pie_sava()

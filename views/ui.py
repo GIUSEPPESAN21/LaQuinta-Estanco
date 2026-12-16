@@ -30,6 +30,14 @@ CSS = f"""
   max-width: 1240px; margin: 0 auto; padding-top: 1.6rem; padding-bottom: 3rem;
 }}
 /* Pie de SAVA al final de cada pantalla. */
+.st-key-lq_cookie {{ display: none !important; }}
+.lq-compartir {{ display: flex; flex-direction: column; align-items: stretch; gap: .35rem; }}
+.lq-boton-wa {{ min-height: 2.9rem; width: 100%; border: 0; border-radius: .5rem; cursor: pointer;
+  background: #128C4B; color: #FFFFFF; font: inherit; font-weight: 700; font-size: 1rem;
+  box-shadow: 0 2px 6px rgba(18, 140, 75, .3); }}
+.lq-boton-wa:hover {{ background: #0E7A40; }}
+.lq-boton-wa:active {{ transform: translateY(1px); }}
+.lq-compartir-msg {{ font-size: .88rem; color: #166534; text-align: center; min-height: 0; }}
 .lq-pie {{ margin-top: 2.5rem; padding: .9rem 1rem; border-top: 1px solid {BORDE}; text-align: center;
   color: {TEXTO_SUAVE}; font-size: .88rem; line-height: 1.5; }}
 .lq-pie a {{ color: {AZUL}; font-weight: 600; text-decoration: none; white-space: nowrap; }}

@@ -96,3 +96,8 @@ def test_logo_completo_de_sava_en_el_recibo():
 
     logo = _logo_sava(46)
     assert logo is not None and logo.height == 46 and logo.width > 120  # colibrí y letras completos
+
+
+def test_imagen_liviana_para_enviar_rapido():
+    png = generar_png(_venta(), _items(), dict(config.DEFAULTS))
+    assert len(png) < 60_000

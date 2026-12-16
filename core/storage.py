@@ -225,28 +225,56 @@ def escribir_libro(tablas: dict[str, pd.DataFrame]) -> bytes:
 
 # ------------------------------------------------------------------- store
 class Transaccion:
-    """Copias de trabajo de las tablas dentro de una transacción."""
+    """Copias de trabajo de las tablas dentro de una transacción.
+
+    Solo se copia la tabla que se pide y solo se vuelve a normalizar lo que cambió: una venta
+    no recorre las 600 filas de productos ni la bitácora completa al confirmar.
+    """
 
     def __init__(self, tablas: dict[str, pd.DataFrame]) -> None:
-        self.tablas = {n: df.copy() for n, df in tablas.items()}
+        self._base = tablas
+        self._copias: dict[str, pd.DataFrame] = {}  # pedidas con tabla(): pueden cambiar en sitio
+        self._listas: dict[str, pd.DataFrame] = {}  # ya normalizadas (reemplazar / agregar)
 
     def tabla(self, nombre: str) -> pd.DataFrame:
-        return self.tablas[nombre]
+        if nombre in self._listas:
+            return self._listas[nombre]
+        if nombre not in self._copias:
+            self._copias[nombre] = self._base[nombre].copy()
+        return self._copias[nombre]
+
+    @property
+    def tablas(self) -> dict[str, pd.DataFrame]:
+        """Todas las tablas como quedarían (vista de lectura; para cambiar use reemplazar o agregar)."""
+        return {n: self.tabla(n) if n in self._listas or n in self._copias else df for n, df in self._base.items()}
 
     def reemplazar(self, nombre: str, df: pd.DataFrame) -> None:
-        self.tablas[nombre] = _normalizar(nombre, df)
+        self._listas[nombre] = _normalizar(nombre, df)
+        self._copias.pop(nombre, None)
 
     def agregar(self, nombre: str, filas: list[dict]) -> None:
         if not filas:
             return
-        nuevo = pd.DataFrame(filas, columns=schema.columnas(nombre))
-        actual = self.tablas[nombre]
+        nuevo = _normalizar(nombre, pd.DataFrame(filas, columns=schema.columnas(nombre)))
+        actual = self.tabla(nombre)
+        if nombre in self._copias:
+            actual = _normalizar(nombre, actual) if not actual.equals(self._base[nombre]) else actual
         base = [actual] if len(actual) else []
-        self.tablas[nombre] = _normalizar(nombre, pd.concat([*base, nuevo], ignore_index=True))
+        self._listas[nombre] = pd.concat([*base, nuevo], ignore_index=True) if base else nuevo
+        self._copias.pop(nombre, None)
 
     def siguiente_id(self, nombre: str, columna: str = "id") -> int:
-        df = self.tablas[nombre]
+        df = self.tabla(nombre)
         return int(df[columna].max()) + 1 if len(df) else 1
+
+    def resultado(self) -> dict[str, pd.DataFrame]:
+        """Tablas finales: lo que no cambió se reutiliza tal cual (sin copiar ni normalizar)."""
+        final = dict(self._base)
+        final.update(self._listas)
+        for n, df in self._copias.items():
+            if not df.equals(self._base[n]):
+                final[n] = _normalizar(n, df)  # cambió en sitio sin reemplazar: se normaliza igual
+        return final
 
 
 @dataclass
@@ -332,7 +360,7 @@ class Store:
             tx = Transaccion(self._asegurar())
             yield tx
             auditoria.anotar(tx, mensaje)
-            nuevas = {n: _normalizar(n, df) for n, df in tx.tablas.items()}
+            nuevas = tx.resultado()
             if self.segundo_plano:
                 self._tablas = nuevas
                 self.version += 1
