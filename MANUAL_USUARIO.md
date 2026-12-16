@@ -45,7 +45,7 @@ Los botones llevan directo a Existencias filtrado en agotados, a Conteo o al ped
 5. Marque que verificó la mayoría de edad y pulse **Cobrar**.
    Si la cuenta lleva más unidades de las que hay en el sistema, no deja cobrar: registre la entrada de
    mercancía o corrija el conteo en Inventario.
-6. Toque **Descargar recibo en imagen** y adjunte la imagen en el chat que abre **Abrir WhatsApp del cliente**. El recibo es interno; la factura electrónica se hace con su facturador.
+6. Toque **Enviar imagen por WhatsApp**. En el celular, elija WhatsApp y el chat del cliente. En el computador se copia la imagen y se abre el chat del cliente (si escribió su celular): pegue con Ctrl+V y envíe. El recibo es interno; la factura electrónica se hace con su facturador.
 
 ## Mis ventas (vendedor)
 - Arriba: cuánto vendió **usted** hoy, cuántas ventas y cuánto en efectivo. Solo cuenta sus ventas. Si el
@@ -116,3 +116,6 @@ Busque una venta, reenvíe el recibo o anúlela con el motivo (las unidades vuel
 ## Acerca de SAVA
 - Menú **Acerca de SAVA**: quiénes somos, servicios, planes y cómo escribirnos. Soporte por WhatsApp
   todos los días de 11:00 a. m. a 10:00 p. m.; el número está también al final de la barra lateral.
+
+## Sesión
+Si recarga la página, sigue adentro sin volver a escribir la clave. La sesión se cierra sola con más de 7 horas sin uso. Si la usan seguido, a las 7 horas sale un aviso para recargar la página e iniciar sesión de nuevo. Para cerrar antes, toque **Salir**.

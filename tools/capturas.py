@@ -84,6 +84,36 @@ def _foto(page: Page, ruta: Path, ancho: int) -> None:
     page.screenshot(path=str(ruta))
 
 
+def _cobrar(page: Page, foto: Path, ancho: int) -> dict:
+    """Cobra la cuenta (efectivo) y toma la foto del recibo con sus botones."""
+    _foto(page, foto.with_name(foto.name.replace("-vender-recibo", "-vender")), ancho)
+    try:
+        edad = page.get_by_text("Verifiqué que el cliente es")
+        if edad.count():
+            edad.first.click()
+            _esperar_quieto(page)
+        t0 = time.perf_counter()
+        page.get_by_role("button", name="Cobrar").first.click(timeout=15_000)
+        page.get_by_text("registrada por").first.wait_for(timeout=60_000)
+        t = round(time.perf_counter() - t0, 2)
+        _esperar_quieto(page)
+        boton = page.locator(".lq-boton-wa").count() > 0
+        _foto(page, foto, ancho)
+        return {"cobrar": t, "boton_enviar_imagen": boton}
+    except PWTimeout:
+        return {"cobrar": None, "boton_enviar_imagen": False}
+
+
+def _recargar(page: Page) -> dict:
+    """Recarga la página: ¿sigue adentro sin volver a escribir la clave?"""
+    t0 = time.perf_counter()
+    page.reload(wait_until="domcontentloaded")
+    page.locator("[data-testid='stMain'] .lq-cabecera, input[type='password']").first.wait_for(timeout=90_000)
+    _esperar_quieto(page)
+    adentro = page.locator("input[type='password']").count() == 0
+    return {"sigue_adentro": adentro, "segundos": round(time.perf_counter() - t0, 2)}
+
+
 def capturar(base: str, salida: Path) -> dict:
     salida.mkdir(parents=True, exist_ok=True)
     tiempos: dict = {}
@@ -113,8 +143,12 @@ def capturar(base: str, salida: Path) -> dict:
                         _esperar_quieto(page)
                     except PWTimeout:
                         tp["agregar_producto"] = None
+                    tp.update(_cobrar(page, salida / f"{equipo}-vender-recibo.png", ancho))
                 tiempos[equipo][pantalla] = tp
-                _foto(page, salida / f"{equipo}-{pantalla}.png", ancho)
+                if pantalla != "vender":
+                    _foto(page, salida / f"{equipo}-{pantalla}.png", ancho)
+            page.set_viewport_size({"width": ancho, "height": alto})
+            tiempos[equipo]["recargar"] = _recargar(page)
             ctx.close()
         navegador.close()
     (salida / "tiempos.json").write_text(json.dumps(tiempos, indent=2, ensure_ascii=False), encoding="utf-8")

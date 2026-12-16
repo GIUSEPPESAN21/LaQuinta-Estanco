@@ -32,6 +32,8 @@ core/           # lógica de negocio pura y probada, sin Streamlit
   inventario.py # productos, stock = Σ movimientos, entradas, ajustes, pedido sugerido
   ventas.py     # venta por unidad o paquete, anulación, recibo
   recibo_png.py # recibo de venta en imagen PNG para WhatsApp
+  compartir.py  # botón que envía la imagen a WhatsApp (hoja de compartir / copiar y pegar)
+  sesion.py     # sesión que sobrevive a recargar, con vencimiento a las 7 horas
   caja.py       # cuadre de caja diario
   analisis.py   # indicadores y resumen local
   ia.py         # resumen con Gemini (opcional)
