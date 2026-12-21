@@ -1,5 +1,17 @@
 # Cambios
 
+## 1.6.0 · 2026-12-21 · varios negocios en una app (rama aparte, sin fusionar a `main`)
+- **Varios negocios, un solo código:** `?n=<enlace>` abre un negocio con su propia base (`negocios/<enlace>/`), sus propios
+  usuarios y su nombre. El perfil **maestro** de SAVA crea negocios desde la pantalla **Negocios** (se crea el usuario
+  `administrador` con una clave que se muestra una sola vez). Los usuarios de los secrets, salvo el maestro, no entran a
+  los negocios de `?n=`. El negocio principal (`ESTANCO_DB.xlsx`) funciona exactamente igual que antes.
+- **Base partida por mes** para los negocios de `?n=`: `catalogo.xlsx` + `operacion/AAAA-MM.xlsx`; cada guardado sube solo
+  los archivos que cambiaron.
+- **Tope de guardados por hora** (`GUARDADO_INTERVALO_S`): 30 s por defecto en los negocios de `?n=` (máximo 120 por hora),
+  desactivado en el principal. `core/storage.py`: `Store(intervalo_minimo=...)`; «Salir» no espera el intervalo.
+- `tools/medir_almacenamiento.py` y `tools/exportar_negocio.py`; guía `docs/ARQUITECTURA_MULTINEGOCIO.md` y reglas nuevas en
+  `CLAUDE.md`.
+
 ## 1.5.0 · 2026-12-16 · recibo en imagen directo a WhatsApp, sesión que no se cierra y más rapidez
 - **Enviar imagen por WhatsApp** (botón verde, gratis, sin servicios externos): en el celular abre la hoja de
   compartir del teléfono; se toca WhatsApp, se elige el chat y la imagen del recibo sale con el resumen. En el

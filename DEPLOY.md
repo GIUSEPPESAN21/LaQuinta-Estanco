@@ -55,6 +55,23 @@ El orden importa: primero se limpia la demo y después se cargan los datos reale
    lector), o desde **Vender**, que pregunta qué producto es cuando lee un código desconocido.
 5. Crear los usuarios del negocio (ver abajo) o, como mínimo, cambiar `APP_PASSWORD` por una clave del negocio.
 
+## Varios negocios en una app (rama `feat/multinegocio-particionado`)
+
+Una misma app puede atender a varios clientes de SAVA Stock. Cada uno se abre con `?n=<enlace>`
+(`https://<la-app>.streamlit.app/?n=estanco-ana`) y guarda su base en `negocios/<enlace>/` del repositorio de datos:
+`catalogo.xlsx` (productos, configuración y usuarios) y un archivo por mes en `operacion/`. El registro vive en
+`negocios/_registro.json`. Sin `?n=` la app es el negocio de siempre (`ESTANCO_DB.xlsx`) y **no cambia nada**.
+
+- **Crear un negocio:** entrar a la app principal con un usuario `maestro` → menú **Negocios** → nombre (y enlace o clave
+  opcionales). El programa crea la base con el nombre y un usuario `administrador`, y muestra enlace y clave una sola vez.
+  El administrador crea luego a sus vendedores en *Usuarios*. No se toca código ni se crea otro repositorio.
+- **Quién entra:** cada negocio solo con sus usuarios. De los secrets entra únicamente el perfil `maestro` (soporte de SAVA);
+  la clave única `APP_PASSWORD` y los demás usuarios de los secrets no abren los negocios de `?n=`.
+- **Tope de guardados:** `GUARDADO_INTERVALO_S` (opcional). Sin él, los negocios de `?n=` esperan 30 s entre subidas
+  (máximo 120 por hora cada uno) y el negocio principal sigue guardando cada cambio. `0` = sin espera.
+- **Máximo recomendado:** 3 negocios por repositorio de datos. Para más, otro repositorio de datos y otra app con el mismo código.
+- Pasos, cifras y límites: `docs/ARQUITECTURA_MULTINEGOCIO.md`.
+
 ## Usuarios y perfiles
 
 | Perfil | Quién | Ve | Puede |

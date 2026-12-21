@@ -7,9 +7,10 @@ from dataclasses import dataclass, field
 import streamlit as st
 
 from core import config as cfg_mod
-from core import demo, schema
+from core import demo, schema, tenants
 from core.inventario import pedido_sugerido, stock_por_sku, tabla_inventario
 from core.money import format_cop
+from core.particionado import ArchivosGitHub, BackendParticionado
 from core.permisos import CONFIGURAR_NEGOCIO, VENDEDOR, puede
 from core.storage import BaseNoDisponibleError, ConflictoError, GitHubBackend, MemoryBackend, Store
 from core.timeutil import local_date, now_utc
@@ -27,6 +28,8 @@ class Ctx:
     reservados: frozenset[str] = frozenset()
     # Páginas del menú (clave → st.Page) para que una pantalla lleve a otra con un botón.
     paginas: dict = field(default_factory=dict)
+    # Negocio abierto con `?n=<enlace>`; None = el negocio principal de la app (como siempre).
+    negocio: tenants.Negocio | None = None
 
     @property
     def es_demo(self) -> bool:
@@ -59,28 +62,78 @@ def hay_nube() -> bool:
     return bool(_secreto("GITHUB_TOKEN") and _secreto("GITHUB_REPO"))
 
 
-@st.cache_resource(show_spinner="Abriendo la base de datos…")
-def _store(repo: str, rama: str, ruta: str) -> Store:
+def _backend_de(repo: str, rama: str, ruta: str):
+    """Backend de bytes: GitHub si hay nube, memoria si no (la misma pieza guarda libros y registro)."""
     if repo:
-        backend = GitHubBackend(repo, _secreto("GITHUB_TOKEN"), path=ruta, branch=rama)
+        return GitHubBackend(repo, _secreto("GITHUB_TOKEN"), path=ruta, branch=rama)
+    return MemoryBackend()
+
+
+def intervalo_guardado(es_negocio: bool) -> float:
+    """Segundos mínimos entre guardados a la nube.
+
+    `GUARDADO_INTERVALO_S` en los secrets lo fija. Sin él: 30 s para los negocios de `?n=` (máximo 120 por hora
+    cada uno) y 0 para el negocio principal, que sigue guardando cada cambio como siempre.
+    """
+    crudo = _secreto("GUARDADO_INTERVALO_S")
+    if not crudo:
+        return 30.0 if es_negocio else 0.0
+    try:
+        return max(0.0, float(crudo))
+    except ValueError:
+        return 30.0 if es_negocio else 0.0
+
+
+@st.cache_resource(show_spinner="Abriendo la base de datos…")
+def _store(repo: str, rama: str, ruta: str, particionado: bool = False) -> Store:
+    if repo:
+        if particionado:  # negocio de `?n=`: catálogo + un archivo por mes; `ruta` es su carpeta
+            backend = BackendParticionado(
+                ArchivosGitHub(repo, _secreto("GITHUB_TOKEN"), rama), ruta, legado=f"{ruta}.xlsx"
+            )
+        else:
+            backend = _backend_de(repo, rama, ruta)
         # Las ventas se confirman al instante y la nube se actualiza en segundo plano.
-        s = Store(backend, guardar_en_segundo_plano=True)
+        s = Store(backend, guardar_en_segundo_plano=True, intervalo_minimo=intervalo_guardado(particionado))
         s.cargar()
         return s
-    # Sin secrets: modo demo en memoria (nada se guarda al reiniciar).
+    # Sin secrets: en memoria (nada se guarda al reiniciar). Solo el negocio principal trae datos de demostración;
+    # uno de `?n=` empieza vacío.
     s = Store(MemoryBackend())
-    demo.cargar_demo(s)
+    if not particionado:
+        demo.cargar_demo(s)
     return s
 
 
-def obtener_ctx() -> Ctx:
+@st.cache_resource(show_spinner=False)
+def _directorio_negocios(repo: str, rama: str) -> tenants.Directorio:
+    return tenants.Directorio(_backend_de(repo, rama, tenants.RUTA_REGISTRO))
+
+
+def directorio_negocios() -> tenants.Directorio:
     nube = hay_nube()
-    store = _store(
-        _secreto("GITHUB_REPO") if nube else "",
-        _secreto("GITHUB_BRANCH", "main"),
-        _secreto("GITHUB_DB_PATH", "ESTANCO_DB.xlsx"),
-    )
-    return Ctx(store=store, cfg=cfg_mod.leer(store), en_la_nube=nube)
+    return _directorio_negocios(_secreto("GITHUB_REPO") if nube else "", _secreto("GITHUB_BRANCH", "main"))
+
+
+def slug_solicitado() -> str:
+    """Valor de `?n=` en la dirección (vacío = el negocio principal de la app)."""
+    pedido = str(st.query_params.get("n", "")).strip().lower()
+    if pedido:  # Streamlit borra los parámetros al cambiar de página: el negocio se recuerda en la sesión
+        st.session_state["_negocio_slug"] = pedido
+    return st.session_state.get("_negocio_slug", "")
+
+
+def store_de(negocio: tenants.Negocio | None) -> Store:
+    """Base de un negocio: carpeta `negocios/<slug>/`, o el archivo principal de la app si no hay `?n=`."""
+    nube = hay_nube()
+    ruta = negocio.carpeta if negocio else _secreto("GITHUB_DB_PATH", "ESTANCO_DB.xlsx")
+    return _store(_secreto("GITHUB_REPO") if nube else "", _secreto("GITHUB_BRANCH", "main"), ruta, negocio is not None)
+
+
+def obtener_ctx(negocio: tenants.Negocio | None = None) -> Ctx:
+    nube = hay_nube()
+    store = store_de(negocio)
+    return Ctx(store=store, cfg=cfg_mod.leer(store), en_la_nube=nube, negocio=negocio)
 
 
 def recargar_base(ctx: Ctx) -> None:

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from core import auditoria, auth, permisos, schema, sesion
+from core import auditoria, auth, permisos, schema, sesion, tenants
 from core import novedades as nov
 from core.storage import ConflictoError
 from views import (
@@ -16,6 +16,7 @@ from views import (
     inicio,
     inventario,
     mis_ventas,
+    negocios,
     novedades,
     reportes,
     sava_info,
@@ -24,7 +25,15 @@ from views import (
     vender,
     ventas,
 )
-from views.contexto import estado_guardado, hay_nube, obtener_ctx, secreto, secreto_tabla
+from views.contexto import (
+    directorio_negocios,
+    estado_guardado,
+    hay_nube,
+    obtener_ctx,
+    secreto,
+    secreto_tabla,
+    slug_solicitado,
+)
 from views.ui import encabezado, estilos, pie_sava, sello_sava
 
 st.set_page_config(page_title="Estanco La Quinta · SAVA Stock", page_icon=":material/liquor:", layout="wide")
@@ -52,13 +61,17 @@ def _directorio(ctx) -> auth.Directorio:
     Se arma una vez por versión de la base y de los secrets, no en cada clic.
     """
     tabla = secreto_tabla("USUARIOS")
-    demo = tabla is None and not secreto("APP_PASSWORD") and not hay_nube()
+    es_negocio = ctx.negocio is not None
+    demo = tabla is None and not secreto("APP_PASSWORD") and not hay_nube() and not es_negocio
 
     def armar() -> auth.Directorio:
         base = _directorio_demo() if demo else auth.cargar_usuarios(tabla)
+        if es_negocio:  # de los secrets solo entra el maestro de SAVA (soporte); los demás son de la app principal
+            base = auth.Directorio({u: (usr, h) for u, (usr, h) in base.usuarios.items()
+                                    if usr.rol == permisos.MAESTRO}, base.errores)
         return auth.combinar(base, ctx.store.tabla(schema.USUARIOS).to_dict("records"))
 
-    return ctx.store.memo(f"directorio_{hash((repr(tabla), demo))}", armar)
+    return ctx.store.memo(f"directorio_{hash((repr(tabla), demo, es_negocio))}", armar)
 
 
 def _actor() -> tuple[str, str] | None:
@@ -161,7 +174,10 @@ def _salir(aviso: str = "") -> None:
     ficha = st.session_state.get("_ficha")
     if ficha is not None:
         _anuladas().anular(ficha)
+    slug = st.session_state.get("_negocio_slug", "")
     st.session_state.clear()
+    if slug:  # tras «Salir» se vuelve al acceso del mismo negocio, no al de la app principal
+        st.session_state["_negocio_slug"] = slug
     st.session_state["_borrar_cookie"] = True
     if aviso:
         st.session_state["_aviso_login"] = aviso
@@ -181,6 +197,8 @@ def _login(ctx, nombre: str) -> None:
         directorio = _directorio(ctx)
         if directorio.activo:
             _login_usuarios(ctx, directorio)
+        elif ctx.negocio is not None:  # un negocio de `?n=` nunca entra con la clave única de la app principal
+            st.error("Este negocio todavía no tiene usuarios. Pida a SAVA que lo configure.")
         else:
             _login_clave_unica(ctx, nombre)
 
@@ -228,7 +246,7 @@ GRUPOS: dict[str, tuple[str, ...]] = {
     "Día a día": ("hoy", "vender", "turno", "mis_ventas"),
     "Inventario": ("inventario", "centro"),
     "Control": ("ventas", "novedades", "caja", "reportes"),
-    "Configuración": ("usuarios", "ajustes", "sava"),
+    "Configuración": ("usuarios", "ajustes", "negocios", "sava"),
 }
 
 
@@ -238,8 +256,28 @@ def _menu(paginas: dict) -> dict:
     return {g: ps for g, ps in menu.items() if ps}
 
 
+_SESION = ("autenticado", "usuario", "clave_unica", "intentos_fallidos", "_ficha", "_inicio", "_uso")
+
+
+def _negocio_del_enlace() -> tenants.Negocio | None:
+    """Negocio de `?n=<enlace>`; sin parámetro es el negocio principal (None). Enlace desconocido: se detiene."""
+    slug = slug_solicitado()
+    if st.session_state.get("_sesion_negocio", "") != slug:
+        for clave in _SESION:  # otro negocio, otra sesión: nunca se arrastra el acceso de uno a otro
+            st.session_state.pop(clave, None)
+        st.session_state["_sesion_negocio"] = slug
+    if not slug:
+        return None
+    negocio = directorio_negocios().obtener(slug)
+    if negocio is None:
+        st.error("Este enlace no es válido. Pida a SAVA el enlace de su negocio.", icon=":material/link_off:")
+        pie_sava()
+        st.stop()
+    return negocio
+
+
 def main() -> None:
-    ctx = obtener_ctx()
+    ctx = obtener_ctx(_negocio_del_enlace())
     nombre = ctx.cfg.get("negocio.nombre", "Estanco La Quinta")
     if not st.session_state.get("autenticado") and _restaurar(ctx, nombre):
         pass  # recargó la página: sigue adentro sin volver a escribir la clave
@@ -276,7 +314,8 @@ def main() -> None:
     ctx.reservados = ctx.store.memo(f"reservados_{hash(repr(tabla))}",
                                     lambda: frozenset(auth.cargar_usuarios(tabla).usuarios))
 
-    st.logo("assets/logo.svg", size="large", icon_image="assets/icono.svg")
+    if ctx.negocio is None:  # el logo del estanco es de la app principal; cada negocio de `?n=` muestra su nombre
+        st.logo("assets/logo.svg", size="large", icon_image="assets/icono.svg")
     with st.sidebar:
         st.caption(f"{nombre} · {ctx.cfg.get('negocio.ciudad', '')}")
         st.caption(f":material/person: {usuario.nombre} · {permisos.nombre_rol(usuario.rol)}")
@@ -310,6 +349,9 @@ def main() -> None:
         p: st.Page(todas[p][0], title=todas[p][1], icon=todas[p][2], url_path=p, default=p == inicial)
         for p in permisos.pantallas_permitidas(ctx.rol)
     }
+    if ctx.negocio is None and permisos.puede(ctx.rol, permisos.GESTIONAR_NEGOCIOS):
+        ctx.paginas["negocios"] = st.Page(lambda: negocios.render(ctx), title="Negocios",
+                                          icon=":material/storefront:", url_path="negocios")
     # «Acerca de SAVA» la ven todos los perfiles: no muestra ni cambia datos del negocio.
     ctx.paginas["sava"] = st.Page(lambda: sava_info.render(nombre, _LOGO_SAVA), title="Acerca de SAVA",
                                   icon=":material/rocket_launch:", url_path="sava")

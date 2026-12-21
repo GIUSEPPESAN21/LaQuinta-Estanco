@@ -1,8 +1,8 @@
 """Perfiles de acceso (maestro SAVA, administrador y vendedor) y lo que cada uno puede hacer.
 
-El perfil **maestro** es de SAVA Software y tiene exactamente los mismos permisos que el
-administrador (incluida la bitácora de cambios para auditar). Se crea desde la pantalla Usuarios,
-igual que cualquier otro usuario; solo cambia el nombre del perfil.
+El perfil **maestro** es de SAVA Software y tiene los mismos permisos que el administrador
+(incluida la bitácora de cambios para auditar) y, además, crear negocios nuevos (`?n=`). Se crea desde
+la pantalla Usuarios, igual que cualquier otro usuario.
 
 El permiso se revalida dentro de cada función de `core/` que cambia datos:
 ocultar una pantalla o un botón no es control de acceso.
@@ -27,6 +27,8 @@ GESTIONAR_USUARIOS = "gestionar_usuarios"
 VER_BITACORA = "ver_bitacora"
 # Abrir y cerrar el propio turno de caja y anotar salidas del cajón durante ese turno.
 MANEJAR_TURNO = "manejar_turno"
+# Crear los negocios que comparten esta app (`?n=`). Solo el maestro de SAVA, nunca el administrador de un cliente.
+GESTIONAR_NEGOCIOS = "gestionar_negocios"
 
 _ADMIN = frozenset({
     VENDER, GESTIONAR_INVENTARIO, ANULAR_VENTA, CUADRE_CAJA, CONFIGURAR_NEGOCIO, VER_METRICAS,
@@ -34,7 +36,7 @@ _ADMIN = frozenset({
 })
 
 CAPACIDADES: dict[str, frozenset[str]] = {
-    MAESTRO: _ADMIN,  # igual al administrador
+    MAESTRO: _ADMIN | {GESTIONAR_NEGOCIOS},  # igual al administrador, más crear negocios
     ADMIN: _ADMIN,
     VENDEDOR: frozenset({VENDER, MANEJAR_TURNO}),
 }
@@ -54,6 +56,7 @@ PANTALLAS: dict[str, str] = {
     "usuarios": GESTIONAR_USUARIOS,
     "ajustes": CONFIGURAR_NEGOCIO,
 }
+# «Negocios» no está en PANTALLAS a propósito: se agrega aparte en app.py, solo al maestro y solo en la app principal.
 
 _NOMBRES = {MAESTRO: "Maestro SAVA", ADMIN: "Administrador", VENDEDOR: "Vendedor"}
 

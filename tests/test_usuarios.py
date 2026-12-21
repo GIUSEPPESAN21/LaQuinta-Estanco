@@ -27,7 +27,11 @@ def _crear(store, usuario="ana", perfil=VENDEDOR, clave="ana-2026x", rol=ADMIN, 
 
 
 def test_maestro_es_igual_al_administrador():
-    assert permisos.CAPACIDADES[MAESTRO] == permisos.CAPACIDADES[ADMIN]
+    # La única diferencia: el maestro de SAVA puede crear negocios (`?n=`); el administrador de un cliente, nunca.
+    assert permisos.CAPACIDADES[MAESTRO] == permisos.CAPACIDADES[ADMIN] | {permisos.GESTIONAR_NEGOCIOS}
+    assert permisos.puede(MAESTRO, permisos.GESTIONAR_NEGOCIOS)
+    assert not permisos.puede(ADMIN, permisos.GESTIONAR_NEGOCIOS)
+    assert not permisos.puede(VENDEDOR, permisos.GESTIONAR_NEGOCIOS)
     assert permisos.pantallas_permitidas(MAESTRO) == permisos.pantallas_permitidas(ADMIN)
     assert permisos.puede(ADMIN, permisos.VER_BITACORA) and permisos.puede(MAESTRO, permisos.VER_BITACORA)
     assert not permisos.puede(VENDEDOR, permisos.VER_BITACORA)

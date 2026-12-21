@@ -294,11 +294,20 @@ class Store:
     versión en la nube. Varias ventas seguidas se agrupan en un solo
     guardado. Si la nube falla, se reintenta y la app muestra el aviso; si el
     archivo cambió por fuera (conflicto), no se sobrescribe sin permiso.
+
+    `intervalo_minimo` (segundos) pone un tope a los guardados por hora: el primero tras un rato quieto sale
+    al instante y los siguientes se agrupan hasta cumplirse el intervalo (30 s = máximo 120 guardados por
+    hora). «Salir» y `esperar_guardado` lo saltan para no dejar nada pendiente.
     """
 
-    def __init__(self, backend: Backend, guardar_en_segundo_plano: bool = False) -> None:
+    def __init__(
+        self, backend: Backend, guardar_en_segundo_plano: bool = False, intervalo_minimo: float = 0.0
+    ) -> None:
         self.backend = backend
         self.segundo_plano = guardar_en_segundo_plano
+        self._intervalo = max(0.0, intervalo_minimo)
+        self._ultimo_envio = -1e12  # monotónico: hora del último intento de guardado
+        self._apurar = threading.Event()
         self._lock = threading.RLock()
         self._tablas: dict[str, pd.DataFrame] | None = None
         self._sha: str | None = None
@@ -394,6 +403,11 @@ class Store:
                     if self._version_guardada >= self.version:
                         espera = 0.0
                     continue
+            self._respetar_intervalo()
+            with self._lock:
+                if self._version_guardada >= self.version or self._conflicto:
+                    continue
+                self._ultimo_envio = time.monotonic()
                 version = self.version
                 tablas = dict(self._tablas or {})
                 sha = self._sha
@@ -428,17 +442,29 @@ class Store:
                 if self._version_guardada < self.version:
                     self._evento.set()
 
+    def _respetar_intervalo(self) -> None:
+        """Si el último guardado fue hace menos del intervalo, espera lo que falte (se corta con «apurar»)."""
+        if self._intervalo <= 0:
+            return
+        falta = self._ultimo_envio + self._intervalo - time.monotonic()
+        if falta > 0 and not self._apurar.is_set():
+            self._apurar.wait(timeout=falta)
+
     def esperar_guardado(self, timeout: float = 30.0) -> bool:
         """Espera a que la nube tenga la última versión. True si quedó guardado."""
         limite = time.monotonic() + timeout
-        while time.monotonic() < limite:
-            with self._lock:
-                if self._version_guardada >= self.version:
-                    return True
-                if self._conflicto:
-                    return False
-            time.sleep(0.02)
-        return False
+        self._apurar.set()
+        try:
+            while time.monotonic() < limite:
+                with self._lock:
+                    if self._version_guardada >= self.version:
+                        return True
+                    if self._conflicto:
+                        return False
+                time.sleep(0.02)
+            return False
+        finally:
+            self._apurar.clear()
 
     def estado_sync(self) -> EstadoSync:
         with self._lock:
