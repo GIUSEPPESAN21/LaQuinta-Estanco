@@ -15,7 +15,7 @@ from core import sava
 _TINTA = "#0F172A"
 _GRIS = "#475569"
 _LINEA = "#E2E8F0"
-_AZUL_SAVA = "#2563EB"
+_AZUL_SAVA = "#1D4ED8"
 _VERDE_WA = "#25D366"
 
 
@@ -29,13 +29,14 @@ def _css(acento: str) -> str:
 .sv {{ color: {_TINTA}; }}
 .sv h2 {{ font-size: 1.45rem; font-weight: 800; margin: 2.2rem 0 .35rem 0; text-align: center; color: {_TINTA}; }}
 .sv .sv-intro {{ text-align: center; color: {_GRIS}; margin: 0 auto 1.1rem auto; max-width: 760px; }}
-.sv-hero {{ background: linear-gradient(135deg, #0F172A 0%, #13306E 60%, #1D4ED8 100%); color: #FFF;
-  border-radius: 22px; padding: 2rem 2.2rem; text-align: center; box-shadow: 0 12px 32px rgba(29,78,216,.22); }}
+.sv-hero {{ background: radial-gradient(640px 320px at 100% 0, rgba(29,78,216,.62), transparent 70%),
+  linear-gradient(160deg, #0D1117, #1E232B); color: #FFF;
+  border-radius: 22px; padding: 2rem 2.2rem; text-align: center; box-shadow: 0 12px 32px rgba(13,17,23,.26); }}
 .sv-hero img {{ height: 84px; width: auto; max-width: 100%; object-fit: contain; }}
 .sv-hero h1 {{ color: #FFF; font-size: 2.1rem; font-weight: 800; margin: .9rem 0 .35rem 0; line-height: 1.15; }}
-.sv-hero h1 span {{ color: #7FA8FF; }}
-.sv-hero p {{ color: #D7E2FF; max-width: 780px; margin: .3rem auto; font-size: 1.05rem; }}
-.sv-hero .sv-lema {{ color: #AFC4F7; font-size: .95rem; margin-top: .8rem; }}
+.sv-hero h1 span {{ color: #22C55E; }}
+.sv-hero p {{ color: #E2E8F0; max-width: 780px; margin: .3rem auto; font-size: 1.05rem; }}
+.sv-hero .sv-lema {{ color: #CBD5E1; font-size: .95rem; margin-top: .8rem; }}
 .sv-botones {{ display: flex; gap: .8rem; justify-content: center; flex-wrap: wrap; margin-top: 1.2rem; }}
 .sv-btn {{ display: inline-flex; align-items: center; gap: .45rem; border-radius: 999px; padding: .6rem 1.2rem;
   font-weight: 700; text-decoration: none !important; font-size: .98rem; }}
@@ -72,7 +73,7 @@ def _css(acento: str) -> str:
 .sv-tabla th:first-child, .sv-tabla td:first-child {{ text-align: left; padding-left: 1rem; }}
 .sv-tabla td {{ padding: .6rem; border-top: 1px solid {_LINEA}; text-align: center; color: {_TINTA}; }}
 .sv-tabla tr:nth-child(even) td {{ background: #F8FAFC; }}
-.sv-tabla .sv-col {{ background: rgba(37,99,235,.07) !important; font-weight: 600; }}
+.sv-tabla .sv-col {{ background: rgba(29,78,216,.07) !important; font-weight: 600; }}
 .sv-tabla th.sv-col {{ background: {acento} !important; color: #FFF; font-weight: 800; }}
 .sv-si {{ color: #16A34A; font-weight: 800; }}
 .sv-no {{ color: #94A3B8; }}
