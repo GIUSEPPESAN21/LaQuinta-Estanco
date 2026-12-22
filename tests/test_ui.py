@@ -407,11 +407,11 @@ def test_marca_sava_tarjeta():
     from views import marca
 
     assert sava.LEMA == "SAVA lleva la tecnología a tu negocio para hacerlo crecer"
-    pie = marca.bloque_html("data:image/png;base64,AAAA")
+    pie = marca.bloque_html()
     for texto in ("SAVA Software", "tecnología a tu negocio", "savasoftware.streamlit.app", "WhatsApp", "Instagram"):
         assert texto in pie
     assert f"https://wa.me/{sava.WHATSAPP}?text=" in pie and "https://www.instagram.com/savasoftware" in pie
     assert pie.count("target='_blank'") == 3 and "svm-pie" in pie and "svm-derechos" not in pie
-    lateral = marca.bloque_html("", lateral=True, derechos=True)
-    assert "svm-lateral" in lateral and "<img class='svm-logo'" not in lateral and sava.DERECHOS in lateral
+    lateral = marca.bloque_html(lateral=True, derechos=True)
+    assert "svm-lateral" in lateral and sava.DERECHOS in lateral
     assert "IA para pymes" not in pie + marca.CSS  # el lema viejo no vuelve
