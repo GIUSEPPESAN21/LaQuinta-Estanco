@@ -15,7 +15,7 @@ from urllib.parse import quote
 
 EMPRESA = "SAVA Software"
 PRODUCTO = "SAVA Stock"
-LEMA = "SAVA lleva la tecnología a tu negocio para hacerlo crecer"
+LEMA = "SAVA Lleva La Tecnología A Tu Negocio Para Hacerlo Crecer"
 TITULAR = "Tu negocio, bajo control."
 DESCRIPCION = (
     "Creamos programas de inventario, ventas y analítica con inteligencia artificial para pequeñas y "
