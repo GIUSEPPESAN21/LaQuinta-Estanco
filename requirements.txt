@@ -5,4 +5,4 @@ plotly==7.2.0
 fpdf2==2.9.0
 requests==2.34.2
 tzdata
-# Reinicio de la app en Streamlit: 2026-12-22, logo oficial en la tarjeta de SAVA
+# Reinicio de la app en Streamlit: 2026-12-22, lema con iniciales en mayúscula
