@@ -1,7 +1,7 @@
 # Cambios
 
 ## Colores y tarjeta de SAVA · 2026-12-22
-- Tarjeta de SAVA nueva: colibrí, nombre, lema, WhatsApp e Instagram, con una franja del color del negocio.
+- Tarjeta de SAVA nueva: logo oficial en blanco, nombre, lema y botones de WhatsApp e Instagram, con una franja del color del negocio.
 
 ## 1.5.0 · 2026-12-16 · recibo en imagen directo a WhatsApp, sesión que no se cierra y más rapidez
 - **Enviar imagen por WhatsApp** (botón verde, gratis, sin servicios externos): en el celular abre la hoja de

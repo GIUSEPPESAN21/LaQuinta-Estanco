@@ -1,8 +1,8 @@
-"""Tarjeta de SAVA Software: colibrí, nombre, lema, WhatsApp e Instagram, con el color del negocio.
+"""Tarjeta de SAVA Software: logo oficial en blanco, nombre, lema, WhatsApp e Instagram, con el color del negocio.
 
 Va en el pie de cada pantalla y al final de la barra lateral. Es solo HTML y CSS (sin lógica
 de negocio ni Streamlit) para poder probarlo; los datos salen de `core/sava.py`.
-El fondo grafito, el colibrí y el azul son de SAVA; la franja, el rótulo y el resplandor toman el color del negocio
+El logo va completo, en blanco y negro y sin recuadro. El fondo grafito es de SAVA; la franja, el rótulo y el resplandor toman el color del negocio
 (`--sb-suave` de su paleta, o `acento`). Mismo diseño de las páginas de pago (`sava-web/tools/tarjeta_sava.py`) y
 de los demás programas de SAVA: si cambia aquí, se cambia en los demás.
 """
@@ -17,7 +17,7 @@ from core import sava
 
 MENSAJE_WA = "Hola SAVA, vi su programa y quiero información para mi negocio. Mi negocio y ciudad: "
 
-_COLIBRI = Path(__file__).resolve().parent.parent / "assets" / "sava-colibri.png"
+_LOGO = Path(__file__).resolve().parent.parent / "assets" / "sava-logo-tarjeta.png"
 _HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 # Íconos como imagen: Streamlit no deja pasar <svg> suelto dentro de st.html.
@@ -39,17 +39,17 @@ def _icono(svg: str) -> str:
             + base64.b64encode(svg.encode()).decode("ascii") + "'>")
 
 
-def _colibri() -> str:
-    """El colibrí blanco como imagen de CSS; sin el archivo, la tarjeta sale sin él y no se cae."""
-    if not _COLIBRI.is_file():
+def _logo() -> str:
+    """El logo oficial en blanco como imagen de CSS; sin el archivo, la tarjeta sale sin él y no se cae."""
+    if not _LOGO.is_file():
         return "none"
-    return f"url(data:image/png;base64,{base64.b64encode(_COLIBRI.read_bytes()).decode('ascii')})"
+    return f"url(data:image/png;base64,{base64.b64encode(_LOGO.read_bytes()).decode('ascii')})"
 
 
 # Prefijo propio `.svm-` para no chocar con el CSS de cada programa.
 CSS = """
 <style>
-.svm { --svc: var(--sb-suave, #22C55E); --svb: COLIBRI; position: relative; isolation: isolate; overflow: hidden;
+.svm { --svc: var(--sb-suave, #22C55E); --svb: LOGO_SAVA; position: relative; isolation: isolate; overflow: hidden;
   box-sizing: border-box; border-radius: 22px; border: 1px solid rgba(148, 163, 184, .28); color: #FFFFFF;
   background: radial-gradient(320px 200px at 100% 0, rgba(29, 78, 216, .62), transparent 72%),
     linear-gradient(160deg, #0D1117, #1E232B);
@@ -57,14 +57,12 @@ CSS = """
 .svm * { box-sizing: border-box; }
 .svm::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px;
   background: linear-gradient(90deg, var(--svc) 0 45%, #1D4ED8 100%); }
-.svm::after { content: ''; position: absolute; z-index: -1; right: -30px; top: -10px; width: 210px; height: 172px;
-  background: var(--svb) center / contain no-repeat; opacity: .1; }
 .svm-pie { margin: 2.6rem auto 0; max-width: 900px; padding: 1.7rem 1.6rem 1.5rem; display: flex; align-items: center;
   justify-content: space-between; gap: 1.6rem; }
 .svm-id { display: flex; align-items: center; gap: 1.1rem; min-width: 0; }
-.svm-logo { flex: none; width: 76px; height: 76px; border-radius: 20px;
-  background: #1D4ED8 var(--svb) center / 66% no-repeat; box-shadow: 0 0 0 2px #0D1117, 0 0 0 4px var(--svc); }
-.svm-texto { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.svm-logo { flex: none; width: 168px; height: 63px; background: var(--svb) left center / contain no-repeat; }
+.svm-texto { display: flex; flex-direction: column; gap: .15rem; min-width: 0; padding-left: 1.1rem;
+  border-left: 1px solid rgba(255, 255, 255, .26); }
 .svm-por { font-size: .74rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--svc); }
 .svm-nombre { font-size: 1.6rem; font-weight: 800; letter-spacing: -.01em; line-height: 1.1; color: #FFFFFF; }
 .svm-lema { font-size: .98rem; font-weight: 600; color: #E2E8F0; margin-top: .2rem; }
@@ -83,7 +81,8 @@ CSS = """
 .svm-derechos { margin-top: .8rem; font-size: .75rem; color: #A9B4C6; }
 .svm-lateral { margin-top: .6rem; padding: 1.3rem .95rem 1rem; }
 .svm-lateral .svm-id { flex-wrap: wrap; gap: .8rem; }
-.svm-lateral .svm-logo { width: 54px; height: 54px; border-radius: 15px; }
+.svm-lateral .svm-logo { width: 132px; height: 49px; }
+.svm-lateral .svm-texto { padding-left: 0; border-left: 0; width: 100%; }
 .svm-lateral .svm-nombre { font-size: 1.2rem; }
 .svm-lateral .svm-por { font-size: .66rem; }
 .svm-lateral .svm-lema { font-size: .86rem; margin-top: .8rem; }
@@ -93,7 +92,8 @@ CSS = """
 @media (max-width: 760px) {
   .svm-pie { flex-direction: column; align-items: stretch; max-width: 420px; padding: 1.5rem 1rem 1rem; gap: 1rem; }
   .svm-pie .svm-id { align-items: flex-start; gap: .9rem; }
-  .svm-pie .svm-logo { width: 64px; height: 64px; }
+  .svm-pie .svm-id { flex-direction: column; }
+  .svm-pie .svm-texto { padding-left: 0; border-left: 0; }
   .svm-pie .svm-nombre { font-size: 1.35rem; }
   .svm-pie .svm-botones { width: 100%; grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)); }
   .svm-pie .svm-btn { font-size: .82rem; padding: .4rem .2rem; gap: .35rem; }
@@ -101,12 +101,7 @@ CSS = """
 }
 @media (prefers-reduced-motion: reduce) { .svm-btn { transition: none; } }
 </style>
-""".replace("COLIBRI", _colibri())
-
-
-def _celular() -> str:
-    """322 207 4527, como se dicta: sin el indicativo de Colombia."""
-    return sava.TELEFONO.removeprefix("+57").strip()
+""".replace("LOGO_SAVA", _logo())
 
 
 def _botones(mensaje_wa: str) -> str:
@@ -115,9 +110,9 @@ def _botones(mensaje_wa: str) -> str:
     return (
         "<div class='svm-botones'>"
         f"<a class='svm-btn svm-wa' href='{wa}' target='_blank' rel='noopener noreferrer'>{_icono(_SVG_WA)}"
-        f"<span><small>WhatsApp</small>{escape(_celular())}</span></a>"
+        f"<span><small>WhatsApp</small>Da clic aquí</span></a>"
         f"<a class='svm-btn svm-ig' href='{ig}' target='_blank' rel='noopener noreferrer'>{_icono(_SVG_IG)}"
-        f"<span><small>Instagram</small>@{escape(sava.INSTAGRAM_USUARIO)}</span></a>"
+        f"<span><small>Instagram</small>Da clic aquí</span></a>"
         "</div>"
     )
 
@@ -131,7 +126,7 @@ def bloque_html(lateral: bool = False, mensaje_wa: str = MENSAJE_WA, derechos: b
     nombre = f"<span class='svm-por'>Hecho por</span><span class='svm-nombre'>{escape(sava.EMPRESA)}</span>"
     lema = (f"<div class='svm-lema'>{escape(sava.LEMA)}</div>"
             f"<a class='svm-web' href='{web}' target='_blank' rel='noopener noreferrer'>{texto_web}</a>")
-    logo = "<div class='svm-logo' role='img' aria-label='Logo de SAVA Software'></div>"
+    logo = "<div class='svm-logo' role='img' aria-label='Logo de SAVA'></div>"
     if lateral:
         return (f"<div class='svm svm-lateral'{estilo}><div class='svm-id'>{logo}<div class='svm-texto'>{nombre}</div></div>"
                 f"{lema}{_botones(mensaje_wa)}{pie}</div>")
