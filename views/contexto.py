@@ -7,8 +7,8 @@ from dataclasses import dataclass, field
 
 import streamlit as st
 
-from core import config as cfg_mod
 from core import avisos, demo, schema
+from core import config as cfg_mod
 from core.inventario import pedido_sugerido, stock_por_sku, tabla_inventario
 from core.money import format_cop
 from core.permisos import CONFIGURAR_NEGOCIO, VENDEDOR, puede
