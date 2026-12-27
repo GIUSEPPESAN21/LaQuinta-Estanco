@@ -53,16 +53,16 @@ def test_cambio_de_clave_cambia_la_huella():
     assert _ficha().huella == sesion.huella_clave(HUELLA)
 
 
-def test_estado_vigente_dentro_de_las_7_horas():
+def test_estado_vigente_dentro_de_las_12_horas():
     assert sesion.estado(T0, T0, T0) == sesion.VIGENTE
     assert sesion.estado(T0, T0 + 6 * 3600, T0 + 6 * 3600 + 59 * 60) == sesion.VIGENTE
 
 
-def test_mas_de_7_horas_sin_uso_cierra():
+def test_mas_de_12_horas_sin_uso_cierra():
     assert sesion.estado(T0, T0, T0 + 12 * 3600 + 1) == sesion.CERRADA
 
 
-def test_uso_seguido_a_las_7_horas_avisa_y_luego_cierra():
+def test_uso_seguido_a_las_12_horas_avisa_y_luego_cierra():
     ahora = T0 + 12 * 3600
     assert sesion.estado(T0, ahora - 60, ahora) == sesion.AVISO
     assert sesion.estado(T0, ahora + 29 * 60, ahora + 29 * 60) == sesion.AVISO
@@ -73,7 +73,7 @@ def test_ficha_del_futuro_no_sirve():
     assert sesion.estado(T0 + 3600, T0, T0) == sesion.CERRADA
 
 
-def test_cookie_dura_hasta_las_7_horas():
+def test_cookie_dura_hasta_las_12_horas():
     f = _ficha()
     assert sesion.segundos_restantes(f, T0) == 12 * 3600
     assert sesion.segundos_restantes(f, T0 + 12 * 3600 + 5) == 0
@@ -121,6 +121,6 @@ def test_validar_rechaza_clave_cambiada_usuario_quitado_y_salir():
     assert _validar("basura") == (None, False)
 
 
-def test_validar_avisa_cuando_vencio_por_las_7_horas():
+def test_validar_avisa_cuando_vencio_por_las_12_horas():
     token = sesion.firmar(_ficha(), SECRETO)
     assert _validar(token, ahora=T0 + 12 * 3600) == (None, True)

@@ -374,7 +374,7 @@ def test_entrar_deja_ficha_de_sesion_y_salir_cierra():
     assert [t.label for t in at.text_input] == ["Usuario", "Clave"]
 
 
-def test_a_las_7_horas_avisa_y_a_las_7_y_media_cierra():
+def test_a_las_12_horas_avisa_y_a_las_12_y_media_cierra():
     import time
 
     at = AppTest.from_file(APP, default_timeout=90)
