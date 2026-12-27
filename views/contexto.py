@@ -1,13 +1,14 @@
 """Conexión con la base y utilidades compartidas por las pantallas (solo interfaz)."""
 from __future__ import annotations
 
-from collections.abc import Mapping
+import functools
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 import streamlit as st
 
 from core import config as cfg_mod
-from core import demo, schema
+from core import avisos, demo, schema
 from core.inventario import pedido_sugerido, stock_por_sku, tabla_inventario
 from core.money import format_cop
 from core.permisos import CONFIGURAR_NEGOCIO, VENDEDOR, puede
@@ -75,11 +76,19 @@ def _store(repo: str, rama: str, ruta: str) -> Store:
 
 def obtener_ctx() -> Ctx:
     nube = hay_nube()
-    store = _store(
-        _secreto("GITHUB_REPO") if nube else "",
-        _secreto("GITHUB_BRANCH", "main"),
-        _secreto("GITHUB_DB_PATH", "ESTANCO_DB.xlsx"),
-    )
+    try:
+        store = _store(
+            _secreto("GITHUB_REPO") if nube else "",
+            _secreto("GITHUB_BRANCH", "main"),
+            _secreto("GITHUB_DB_PATH", "ESTANCO_DB.xlsx"),
+        )
+    except BaseNoDisponibleError:
+        # Ya se reintentó varias veces. No se arranca con una base vacía: se espera a que vuelva la red.
+        st.error("No pude abrir la base de datos en la nube. Revise la conexión a internet y vuelva a intentar. "
+                 "Sus datos están a salvo.", icon=":material/cloud_off:")
+        if st.button("Reintentar", type="primary", icon=":material/refresh:"):
+            st.rerun()
+        st.stop()
     return Ctx(store=store, cfg=cfg_mod.leer(store), en_la_nube=nube)
 
 
@@ -87,10 +96,39 @@ def recargar_base(ctx: Ctx) -> None:
     ctx.store.cargar()
 
 
-def ejecutar(accion, exito: str | None = None):
-    """Corre una operación de `core/` y muestra errores amables. Devuelve el resultado o None."""
+_AVISOS = "_avisos_guardado"
+
+
+def avisar(texto: str, icono: str = ":material/check_circle:") -> None:
+    """Deja un aviso corto para mostrar (sirve también antes de un `st.rerun` o en un callback)."""
+    st.session_state.setdefault(_AVISOS, []).append((texto, icono))
+
+
+def mostrar_avisos() -> None:
+    """Muestra los avisos pendientes una sola vez (al empezar y al terminar cada corrida)."""
+    for texto, icono in st.session_state.pop(_AVISOS, None) or []:
+        st.toast(texto, icon=icono)
+
+
+def con_avisos(fn):
+    """Para pantallas en `st.fragment`: muestra los avisos al entrar y al salir del fragmento."""
+    @functools.wraps(fn)
+    def envoltura(*args, **kwargs):
+        mostrar_avisos()
+        r = fn(*args, **kwargs)
+        mostrar_avisos()
+        return r
+    return envoltura
+
+
+def ejecutar(accion, exito: str | Callable[[object], str] | None = None, guarda: bool = True):
+    """Corre una operación de `core/` y muestra errores amables. Devuelve el resultado o None.
+
+    Si la operación guardó algo, aparece el aviso «Cambio guardado» (con `exito` como detalle).
+    `guarda=False` para cálculos que no tocan la base (no muestran aviso).
+    """
     try:
-        with st.spinner("Guardando…"):
+        with st.spinner("Guardando…" if guarda else "Calculando…"):
             r = accion()
     except ConflictoError:
         st.error("Otra persona guardó un cambio al mismo tiempo. Ya actualicé los datos: repita la operación.")
@@ -101,8 +139,10 @@ def ejecutar(accion, exito: str | None = None):
     except ValueError as exc:
         st.error(str(exc))
         return None
-    if exito:
-        st.toast(exito)
+    if guarda and avisos.hubo_cambio(r):
+        detalle = exito(r) if callable(exito) else exito
+        # Se muestra al terminar esta corrida, o al empezar la siguiente si la pantalla se recarga ya.
+        avisar(avisos.texto_guardado(detalle))
     return r
 
 
@@ -151,6 +191,11 @@ def estado_guardado(ctx: Ctx) -> None:
 @st.fragment(run_every=8)
 def _indicador(store: Store, es_admin: bool = True) -> None:
     e = store.estado_sync()
+    ahora = avisos.estado_nube(e.pendiente, e.error, e.en_conflicto)
+    aviso = avisos.aviso_por_cambio(st.session_state.get("_estado_nube"), ahora)
+    st.session_state["_estado_nube"] = ahora
+    if aviso:
+        st.toast(aviso, icon=":material/cloud_done:" if ahora == avisos.OK else ":material/cloud_off:")
     if e.en_conflicto:
         donde = "Vaya a Ajustes." if es_admin else "Avise al administrador."
         st.error(f"La base cambió fuera del programa. {donde}", icon=":material/sync_problem:")

@@ -31,7 +31,17 @@ from core import auditoria, schema
 from core.timeutil import now_utc, to_iso_utc
 
 GITHUB_API = "https://api.github.com"
-_TIMEOUT = 25
+# (conectar, leer): si GitHub no contesta rápido se reintenta en vez de dejar la pantalla esperando.
+_TIMEOUT = (6, 20)
+# Fallas pasajeras de la red o de GitHub: se reintenta con espera creciente antes de rendirse.
+_REINTENTOS = 3
+_ESPERA_BASE = 0.6
+_ESTADOS_PASAJEROS = frozenset({429, 500, 502, 503, 504})
+
+
+def sha_de_git(data: bytes) -> str:
+    """Huella que GitHub le da a un archivo (blob de git): sirve para saber si la nube ya tiene estos bytes."""
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
 class ConflictoError(Exception):
@@ -106,6 +116,7 @@ class GitHubBackend:
         path: str = "ESTANCO_DB.xlsx",
         branch: str = "main",
         session: requests.Session | None = None,
+        dormir=time.sleep,
     ) -> None:
         if not repo or "/" not in repo:
             raise ValueError("GITHUB_REPO debe tener la forma 'usuario/repositorio'.")
@@ -115,6 +126,7 @@ class GitHubBackend:
         self.path = path
         self.branch = branch
         self._http = session or requests.Session()
+        self._dormir = dormir
         self._headers = {
             "Authorization": f"Bearer {token}",
             "X-GitHub-Api-Version": "2022-11-28",
@@ -123,16 +135,42 @@ class GitHubBackend:
     def _url(self) -> str:
         return f"{GITHUB_API}/repos/{self.repo}/contents/{self.path}"
 
+    def _pedir(self, metodo: str, **kwargs) -> requests.Response:
+        """Llamada a GitHub con reintentos ante fallas pasajeras (red caída, 429, 5xx).
+
+        Lo que no es pasajero (404, 401, 409...) vuelve de una vez para que quien llama decida.
+        """
+        ultimo: Exception | None = None
+        for intento in range(_REINTENTOS):
+            if intento:
+                self._dormir(_ESPERA_BASE * (2 ** (intento - 1)))
+            try:
+                r = getattr(self._http, metodo.lower())(self._url(), timeout=_TIMEOUT, **kwargs)
+            except requests.RequestException as exc:
+                ultimo = exc
+                continue
+            if r.status_code in _ESTADOS_PASAJEROS:
+                ultimo = BaseNoDisponibleError(f"GitHub respondió {r.status_code}")
+                continue
+            return r
+        raise BaseNoDisponibleError(f"Sin conexión con GitHub: {ultimo}") from ultimo
+
+    def sha_remoto(self) -> str | None:
+        """Huella del archivo que hay hoy en la nube (None si no existe)."""
+        r = self._pedir("GET", params={"ref": self.branch},
+                        headers={**self._headers, "Accept": "application/vnd.github.object+json"})
+        if r.status_code == 404:
+            return None
+        if r.status_code != 200:
+            raise BaseNoDisponibleError(f"GitHub respondió {r.status_code} al revisar la base.")
+        return r.json().get("sha")
+
     def load(self) -> tuple[bytes | None, str | None]:
-        try:
-            r = self._http.get(
-                self._url(),
-                params={"ref": self.branch},
-                headers={**self._headers, "Accept": "application/vnd.github.object+json"},
-                timeout=_TIMEOUT,
-            )
-        except requests.RequestException as exc:
-            raise BaseNoDisponibleError(f"Sin conexión con GitHub: {exc}") from exc
+        r = self._pedir(
+            "GET",
+            params={"ref": self.branch},
+            headers={**self._headers, "Accept": "application/vnd.github.object+json"},
+        )
         if r.status_code == 404:
             return None, None
         if r.status_code in (401, 403):
@@ -147,11 +185,10 @@ class GitHubBackend:
         if contenido and meta.get("encoding") == "base64":
             return base64.b64decode(contenido), sha
         # Archivos de más de 1 MB: la API no trae el contenido, se pide en crudo.
-        raw = self._http.get(
-            self._url(),
+        raw = self._pedir(
+            "GET",
             params={"ref": self.branch},
             headers={**self._headers, "Accept": "application/vnd.github.raw+json"},
-            timeout=_TIMEOUT,
         )
         if raw.status_code != 200:
             raise BaseNoDisponibleError(f"GitHub respondió {raw.status_code} al descargar la base.")
@@ -165,16 +202,17 @@ class GitHubBackend:
         }
         if sha:
             body["sha"] = sha
-        try:
-            r = self._http.put(
-                self._url(),
-                json=body,
-                headers={**self._headers, "Accept": "application/vnd.github+json"},
-                timeout=_TIMEOUT,
-            )
-        except requests.RequestException as exc:
-            raise BaseNoDisponibleError(f"Sin conexión con GitHub: {exc}") from exc
+        r = self._pedir("PUT", json=body, headers={**self._headers, "Accept": "application/vnd.github+json"})
         if r.status_code in (409, 422):
+            # Puede que un intento anterior SÍ haya guardado (se cortó la respuesta, no el guardado):
+            # si la nube ya tiene exactamente estos bytes, no hay conflicto y nada se perdió.
+            propio = sha_de_git(data)
+            try:
+                remoto = self.sha_remoto()
+            except BaseNoDisponibleError:
+                remoto = None
+            if remoto == propio:
+                return propio
             raise ConflictoError("La base cambió en la nube desde la última lectura.")
         if r.status_code not in (200, 201):
             raise BaseNoDisponibleError(f"GitHub respondió {r.status_code} al guardar la base.")

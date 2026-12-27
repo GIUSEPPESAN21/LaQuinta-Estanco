@@ -210,6 +210,17 @@ CSS = f"""
 }}
 [class*='st-key-caja_'] {{ background: #FFFFFF; }}
 [class*='st-key-caja_sel_'] {{ border-color: {AZUL} !important; box-shadow: 0 0 0 2px {AZUL_SUAVE}; }}
+/* ---------- Computador: la cuenta queda a la vista mientras se buscan productos ---------- */
+@media (min-width: 900px) {{
+  [data-testid='stColumn']:has(.st-key-cuenta_fija) {{
+    align-self: stretch;
+  }}
+  .st-key-cuenta_fija {{
+    position: sticky; top: 4.2rem; z-index: 2; max-height: calc(100vh - 5rem); overflow-y: auto;
+  }}
+}}
+/* Escáner con la cámara del celular: el cuadro ocupa todo el ancho. */
+[class*='st-key-cam_'] iframe {{ width: 100%; border: 0; }}
 /* ---------- Celular ---------- */
 @media (max-width: 640px) {{
   html {{ font-size: 15px !important; }}

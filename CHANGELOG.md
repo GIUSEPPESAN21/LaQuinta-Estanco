@@ -1,5 +1,22 @@
 # Cambios
 
+## Fluidez, aviso «Cambio guardado» y escáner con la cámara · 2026-12-27 (rama claude/fluidez-y-guardado, sin publicar)
+- **Aviso «Cambio guardado»** cada vez que algo queda guardado: venta, entrada de mercancía, toma de inventario,
+  precios, productos, códigos, caja, turnos, usuarios y ajustes. Lleva el detalle («Cambio guardado · Venta V-12
+  por $ 18.500»). Se muestra aunque la pantalla se recargue justo al guardar. Si se cae internet aparece «Sin
+  internet: los cambios quedan guardados aquí y se suben solos cuando vuelva», y al volver «Volvió internet: todo
+  quedó guardado en la nube» (`core/avisos.py`).
+- **Conexión con la nube más firme**: cada lectura y guardado en GitHub reintenta solo hasta 3 veces ante fallas
+  pasajeras (red caída, 429, 5xx) con espera creciente, y espera como máximo 6 s para conectar. Si un guardado
+  llegó a GitHub pero la respuesta se perdió, el programa lo reconoce por la huella del archivo y ya no lo toma
+  como «la base cambió fuera del programa» (antes eso bloqueaba las ventas hasta resolverlo en Ajustes). Si al abrir
+  no hay red, sale «Reintentar» en vez de un error.
+- **Escáner con la cámara del celular** (mismo lector de SAVA Stock, @zxing/library, sin internet y sin enviar
+  fotos): en Vender, Entrada de mercancía, Crear un producto y Códigos de barras. En Vender, un código que no está
+  registrado abre la pregunta «¿Qué producto es?» para asignarlo (solo administrador), así se van cargando los
+  códigos de los 621 productos mientras se vende.
+- **Computador**: en Vender la cuenta queda fija a la derecha mientras se buscan productos.
+
 ## Colores y tarjeta de SAVA · 2026-12-22
 - Tarjeta de SAVA nueva: logo oficial en blanco, nombre, lema y botones de WhatsApp e Instagram, con una franja del color del negocio.
 

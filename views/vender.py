@@ -23,7 +23,8 @@ from core.ventas import (
     faltantes,
     registrar_venta,
 )
-from views.contexto import Ctx, cop, ejecutar, productos_activos, stock
+from views.contexto import Ctx, avisar, con_avisos, cop, ejecutar, productos_activos, stock
+from views.escaner import camara
 from views.recibo import botones_recibo, png_recibo
 from views.ui import encabezado
 
@@ -70,6 +71,17 @@ def _on_buscar(productos) -> None:
         st.session_state["aviso_escaner"] = f"Agregado: {exacto.iloc[0]['nombre']}"
 
 
+def _leido_con_camara(productos, codigo: str) -> None:
+    """Código leído con la cámara: si es de un producto se agrega; si no, se pregunta qué producto es."""
+    exacto = productos[productos["codigo_barras"] == codigo]
+    if len(exacto) == 1:
+        _agregar(exacto.iloc[0]["sku"], "unidad")
+        st.session_state["aviso_escaner"] = f"Agregado: {exacto.iloc[0]['nombre']}"
+        return
+    st.session_state["codigo_camara"] = codigo
+    st.session_state["buscar_producto"] = codigo  # el campo aún no se dibujó en esta corrida
+
+
 def _parece_codigo(q: str) -> bool:
     return q.isdigit() and len(q) >= 8
 
@@ -89,7 +101,8 @@ def _guardar_codigo(store, sku: str, codigo: str, rol: str) -> None:
         return
     _agregar(sku, "unidad")
     st.session_state["buscar_producto"] = ""
-    st.session_state["aviso_escaner"] = f"Código {codigo} guardado y producto agregado"
+    st.session_state.pop("codigo_camara", None)
+    avisar(f"Cambio guardado · Código {codigo} guardado y producto agregado")
 
 
 def _codigo_nuevo(ctx: Ctx, codigo: str, activos) -> None:
@@ -167,6 +180,7 @@ def _ultimo_recibo(ctx: Ctx) -> None:
 
 
 @st.fragment
+@con_avisos
 def _pantalla(ctx: Ctx) -> None:
     if st.session_state.get("ultima_venta"):
         _ultimo_recibo(ctx)
@@ -175,6 +189,9 @@ def _pantalla(ctx: Ctx) -> None:
     disponibles = stock(ctx)
     izq, der = st.columns([1.7, 1], gap="medium")
     with izq:
+        leido = camara("vender", "📷 Escanear producto")
+        if leido:
+            _leido_con_camara(activos, leido)
         st.text_input(
             "Buscar o escanear",
             key="buscar_producto",
@@ -190,7 +207,7 @@ def _pantalla(ctx: Ctx) -> None:
         q = st.session_state.get("buscar_producto", "")
         if q:
             res = buscar(activos, q, limite=12)
-            if res.empty and _parece_codigo(q.strip()):
+            if res.empty and (_parece_codigo(q.strip()) or q.strip() == st.session_state.get("codigo_camara")):
                 _codigo_nuevo(ctx, q.strip(), activos)
             elif res.empty:
                 st.warning("No encontré ese producto. Revise el nombre o créelo en Inventario.")
@@ -202,7 +219,7 @@ def _pantalla(ctx: Ctx) -> None:
             for k, (_, p) in enumerate(res.iterrows()):
                 _tarjeta(p, disponibles.get(p["sku"], 0), f"{p['sku']}_{k}")
     with der:
-        with st.container(border=True):
+        with st.container(border=True, key="cuenta_fija"):
             _cuenta(ctx, activos)
 
 
@@ -315,7 +332,8 @@ def _cuenta(ctx: Ctx, activos) -> None:
         venta = ejecutar(
             lambda: registrar_venta(ctx.store, [ItemCarrito(**it) for it in carro], medio, descuento=descuento,
                                     recibido=recibido, edad_verificada=edad, exigir_edad=exigir, rol=ctx.rol,
-                                    usuario=ctx.usuario)
+                                    usuario=ctx.usuario),
+            lambda v: f"Venta V-{v['id']} por {cop(v['total'])}",
         )
         if venta:
             st.session_state["ultima_venta"] = venta

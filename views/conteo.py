@@ -8,12 +8,13 @@ from __future__ import annotations
 import streamlit as st
 
 from core import centro
-from views.contexto import Ctx, cop, ejecutar, inventario
+from views.contexto import Ctx, con_avisos, cop, ejecutar, inventario
 from views.tarjetas import INFO, PELIGRO, Fila, Tarjeta, filas, html_tarjeta, registros
 from views.ui import fila_metricas
 
 
 @st.fragment
+@con_avisos
 def render(ctx: Ctx) -> None:
     st.caption("Escriba en «Contado» lo que hay de verdad. Sirve igual para un solo producto (una botella rota, "
                "una merma: búsquelo por nombre) que para contar toda una categoría. El programa muestra las "
@@ -45,10 +46,10 @@ def render(ctx: Ctx) -> None:
     filas(registros(plan), _fila_conteo)
     motivo = st.text_input("Motivo", value="Toma de inventario", key="toma_motivo")
     if st.button(f"Guardar {len(plan)} ajustes", type="primary", icon=":material/save:"):
-        n = ejecutar(lambda: centro.aplicar_conteo(ctx.store, conteos, motivo, rol=ctx.rol))
+        n = ejecutar(lambda: centro.aplicar_conteo(ctx.store, conteos, motivo, rol=ctx.rol),
+                     lambda n: f"Toma de inventario: {n} productos ajustados")
         if n:
             st.session_state[_TOMA] = {}
-            st.toast(f"Toma de inventario guardada: {n} productos ajustados")
             st.rerun()
 
 

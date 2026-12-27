@@ -250,11 +250,11 @@ def _tab_datos(ctx: Ctx, fila: dict) -> None:
         st.caption(f"El usuario para entrar (**{u}**) no cambia: así la bitácora siempre sabe quién hizo qué.")
         if st.form_submit_button("Guardar datos", type="primary", icon=":material/save:", width="stretch"):
             datos = usuarios.Datos(nombre, telefono, documento, correo, cargo, nota)
-            cambios = ejecutar(lambda: usuarios.editar_datos(ctx.store, u, datos, rol=ctx.rol))
+            cambios = ejecutar(lambda: usuarios.editar_datos(ctx.store, u, datos, rol=ctx.rol),
+                               lambda c: ", ".join(usuarios.ETIQUETAS[x] for x in c))
             if cambios == []:
                 st.info("No había nada distinto que guardar.")
             elif cambios:
-                st.toast("Guardado: " + ", ".join(usuarios.ETIQUETAS[c] for c in cambios))
                 _cerrar()
                 st.rerun()
 

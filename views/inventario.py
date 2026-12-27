@@ -21,6 +21,7 @@ from core.inventario import (
 from core.money import DineroInvalidoError, parse_pesos
 from views import conteo
 from views.contexto import Ctx, cop, ejecutar, inventario, stock
+from views.escaner import camara
 from views.tarjetas import AVISO, Fila, Tarjeta, filas, registros, tarjetas, tono
 from views.tarjetas import filas as lista_filas
 from views.ui import encabezado, fila_metricas
@@ -135,6 +136,15 @@ def _entrada(ctx: Ctx) -> None:
     }
     lineas: list[dict] = st.session_state.setdefault(_LINEAS, [])
 
+    leido = camara("entrada", "📷 Escanear producto")
+    if leido:
+        etiqueta_de = {sku: texto for texto, sku in opciones.items()}
+        coincide = activos[activos["codigo_barras"].astype(str).str.strip() == leido]
+        if len(coincide) == 1 and coincide.iloc[0]["sku"] in etiqueta_de:
+            st.session_state["sel_entrada"] = etiqueta_de[coincide.iloc[0]["sku"]]
+        else:
+            st.warning(f"El código {leido} no está registrado. Asígnelo en la pestaña «Códigos de barras».",
+                       icon=":material/barcode_reader:")
     elegido = st.selectbox("Producto", list(opciones), index=None, key="sel_entrada",
                            placeholder="Escriba el nombre o pase el código por el lector…")
     if elegido:
@@ -174,10 +184,10 @@ def _entrada(ctx: Ctx) -> None:
     c1, c2, c3 = st.columns([2, 1, 1])
     if c1.button(f"Guardar entrada de {len(lineas)} productos", type="primary", width="stretch"):
         n = ejecutar(lambda: registrar_entradas(ctx.store, [LineaEntrada(**x) for x in lineas], nota,
-                                                       rol=ctx.rol))
+                                                       rol=ctx.rol),
+                     lambda n: f"Entraron {n} unidades")
         if n:
             st.session_state[_LINEAS] = []
-            st.toast(f"Entraron {n} unidades")
             st.rerun()
     if c2.button("Quitar el último", width="stretch"):
         lineas.pop()
@@ -189,6 +199,10 @@ def _entrada(ctx: Ctx) -> None:
 
 def _form_producto(prefijo: str, base: dict | None = None) -> dict | None:
     b = base or {}
+    if base is None:  # producto nuevo: el código se puede leer con la cámara (editar se hace en «Códigos»)
+        leido = camara(f"{prefijo}_cam", "📷 Leer el código del producto")
+        if leido:
+            st.session_state[f"{prefijo}_cod"] = leido
     c1, c2 = st.columns(2)
     nombre = c1.text_input("Nombre / marca", value=b.get("nombre", ""), key=f"{prefijo}_nombre",
                            placeholder="Aguardiente Blanco del Valle")
@@ -243,7 +257,8 @@ def _nuevo(ctx: Ctx) -> None:
     datos = _form_producto("nuevo")
     stock_inicial = st.number_input("Stock inicial (unidades)", min_value=0, max_value=100000, value=0)
     if datos is not None and st.button("Crear producto", type="primary"):
-        sku = ejecutar(lambda: crear_producto(ctx.store, ProductoNuevo(**datos, stock_inicial=int(stock_inicial)), rol=ctx.rol))
+        sku = ejecutar(lambda: crear_producto(ctx.store, ProductoNuevo(**datos, stock_inicial=int(stock_inicial)), rol=ctx.rol),
+                       "Producto creado")
         if sku:
             st.success(f"Producto creado con código {sku}.")
             for k in list(st.session_state):
@@ -270,7 +285,8 @@ def _codigos(ctx: Ctx) -> None:
     sin = p[p["codigo_barras"].fillna("").astype(str).str.strip() == ""]
     st.markdown(
         f"**{len(sin)}** de {len(p)} productos todavía no tienen código de barras. Elija el producto, "
-        "ponga el cursor en la casilla del código y páselo por el lector. También puede hacerlo desde "
+        "ponga el cursor en la casilla del código y páselo por el lector (o léalo con la cámara del celular). "
+        "También puede hacerlo desde "
         "**Vender**: si el lector lee un código desconocido, el programa le pregunta qué producto es."
     )
     # Primero los que no tienen código, para ir uno tras otro.
@@ -280,9 +296,14 @@ def _codigos(ctx: Ctx) -> None:
                                                          else f" · ya tiene {r['codigo_barras']}"): r["sku"]
         for _, r in orden.iterrows()
     }
+    leido = camara("codigos", "📷 Leer código de barras")
+    if leido:
+        st.session_state["cod_asignar"] = leido
+        st.toast(f"Código leído: {leido}. Ahora elija el producto y guarde.", icon=":material/barcode_reader:")
     with st.form("form_codigo", clear_on_submit=True, border=True):
         elegido = st.selectbox("Producto", list(opciones), index=None, placeholder="Escriba para buscar…")
-        codigo = st.text_input("Código de barras", placeholder="Pase el producto por el lector")
+        codigo = st.text_input("Código de barras", placeholder="Pase el producto por el lector o use la cámara",
+                               key="cod_asignar")
         if st.form_submit_button("Guardar código", type="primary"):
             if not elegido:
                 st.error("Elija el producto.")

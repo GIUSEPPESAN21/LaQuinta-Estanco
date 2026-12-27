@@ -13,7 +13,7 @@ import streamlit as st
 from core import centro, schema
 from core.inventario import etiqueta, pedido_sugerido
 from core.timeutil import local_date, now_utc
-from views.contexto import Ctx, cop, ejecutar
+from views.contexto import Ctx, con_avisos, cop, ejecutar
 from views.tarjetas import (
     AVISO,
     INFO,
@@ -71,6 +71,7 @@ def render(ctx: Ctx) -> None:
 
 # ------------------------------------------------------------------ salud
 @st.fragment
+@con_avisos
 def _salud(ctx: Ctx) -> None:
     hoy = local_date(now_utc())
     dias = st.segmented_control("Ritmo de venta de los últimos", [15, 30, 60], default=30,
@@ -136,6 +137,7 @@ def _tarjeta_salud(r: dict) -> Tarjeta:
 
 # ------------------------------------------------------------------ kardex
 @st.fragment
+@con_avisos
 def _kardex(ctx: Ctx) -> None:
     st.caption("La historia completa de un producto: qué entró, qué salió y cuánto quedaba después de cada "
                "movimiento. Sirve para explicar cualquier diferencia de inventario.")
@@ -176,6 +178,7 @@ def _fila_kardex(m: dict) -> Fila:
 
 # ------------------------------------------------------------------ precios
 @st.fragment
+@con_avisos
 def _precios(ctx: Ctx) -> None:
     st.caption("Suba o baje precios de una o varias categorías en porcentaje (por ejemplo, cuando el proveedor "
                "sube la lista). Revise la vista previa antes de guardar.")
@@ -187,7 +190,7 @@ def _precios(ctx: Ctx) -> None:
     redondeo = c3.selectbox("Redondear a", [50, 100, 500, 1000, 1], index=1, key="precios_red",
                             format_func=lambda m: "Sin redondeo" if m == 1 else f"$ {m:,}".replace(",", "."))
     paquete = st.toggle("Cambiar también el precio del paquete", value=True, key="precios_paq")
-    plan = ejecutar(lambda: centro.planear_precios(productos, cats, pct, redondeo, paquete))
+    plan = ejecutar(lambda: centro.planear_precios(productos, cats, pct, redondeo, paquete), guarda=False)
     if plan is None or plan.empty:
         return
     cambian = plan[plan["precio_nuevo"] != plan["precio_actual"]]
@@ -202,9 +205,9 @@ def _precios(ctx: Ctx) -> None:
     tarjetas(registros(plan), _tarjeta_precio, "precios", por_pagina=12)
     if st.button(f"Guardar precios nuevos ({len(cambian)})", type="primary", icon=":material/save:",
                  disabled=cambian.empty):
-        n = ejecutar(lambda: centro.aplicar_precios(ctx.store, plan, rol=ctx.rol))
+        n = ejecutar(lambda: centro.aplicar_precios(ctx.store, plan, rol=ctx.rol),
+                     lambda n: f"Precios actualizados en {n} productos")
         if n:
-            st.toast(f"Precios actualizados en {n} productos")
             st.rerun()
 
 
@@ -224,6 +227,7 @@ def _tarjeta_precio(r: dict) -> Tarjeta:
 
 # ------------------------------------------------------------------ pedido
 @st.fragment
+@con_avisos
 def _pedido(ctx: Ctx) -> None:
     st.caption("Arme el pedido con sus propios días: cuánto historial mirar y para cuántos días quiere tener "
                "mercancía. Copie el texto y envíelo al proveedor por WhatsApp.")

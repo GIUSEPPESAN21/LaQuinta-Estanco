@@ -24,7 +24,7 @@ from views import (
     vender,
     ventas,
 )
-from views.contexto import estado_guardado, hay_nube, obtener_ctx, secreto, secreto_tabla
+from views.contexto import estado_guardado, hay_nube, mostrar_avisos, obtener_ctx, secreto, secreto_tabla
 from views.ui import encabezado, estilos, pie_sava, sello_sava
 
 st.set_page_config(page_title="Estanco La Quinta · SAVA Stock", page_icon=":material/liquor:", layout="wide")
@@ -239,6 +239,7 @@ def _menu(paginas: dict) -> dict:
 
 
 def main() -> None:
+    mostrar_avisos()  # «Cambio guardado» de la corrida anterior (si la pantalla se recargó al guardar)
     ctx = obtener_ctx()
     nombre = ctx.cfg.get("negocio.nombre", "Estanco La Quinta")
     if not st.session_state.get("autenticado") and _restaurar(ctx, nombre):
@@ -321,6 +322,7 @@ def main() -> None:
         sello_sava(fondo_oscuro=True)
     nav.run()
     pie_sava()
+    mostrar_avisos()
 
 
 main()
