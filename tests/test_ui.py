@@ -380,15 +380,15 @@ def test_a_las_7_horas_avisa_y_a_las_7_y_media_cierra():
     at = AppTest.from_file(APP, default_timeout=90)
     at.run()
     _entrar(at, "admin", "demo1234")
-    at.session_state["_inicio"] = int(time.time()) - 7 * 3600 - 60
+    at.session_state["_inicio"] = int(time.time()) - 12 * 3600 - 60
     at.run()
     assert not at.exception, at.exception
-    assert any("7 horas" in w.value for w in at.warning)
+    assert any("12 horas" in w.value for w in at.warning)
     assert at.session_state["usuario"].rol == "admin"  # sigue adentro: solo avisa
     at.session_state["_inicio"] = int(time.time()) - 8 * 3600
     at.run()
     assert "usuario" not in at.session_state
-    assert any("7 horas" in w.value for w in at.warning)
+    assert any("12 horas" in w.value for w in at.warning)
 
 
 def test_mas_de_7_horas_sin_uso_cierra_la_sesion():
@@ -397,7 +397,7 @@ def test_mas_de_7_horas_sin_uso_cierra_la_sesion():
     at = AppTest.from_file(APP, default_timeout=90)
     at.run()
     _entrar(at, "admin", "demo1234")
-    at.session_state["_uso"] = int(time.time()) - 7 * 3600 - 60
+    at.session_state["_uso"] = int(time.time()) - 12 * 3600 - 60
     at.run()
     assert "usuario" not in at.session_state
 

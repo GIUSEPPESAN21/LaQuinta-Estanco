@@ -146,7 +146,7 @@ def _restaurar(ctx, nombre: str) -> bool:
     ahora = _ahora()
     ficha, vencida = sesion.validar(token, _secreto_firma(), _anuladas(), clave_guardada, ahora)
     if vencida:
-        st.session_state["_aviso_login"] = "La sesión cumplió 7 horas. Inicie sesión de nuevo."
+        st.session_state["_aviso_login"] = f"La sesión cumplió {sesion.HORAS} horas. Inicie sesión de nuevo."
         st.session_state["_borrar_cookie"] = True
     if ficha is None:
         return False
@@ -261,15 +261,15 @@ def main() -> None:
     ahora = _ahora()
     momento = sesion.estado(st.session_state.get("_inicio", ahora), st.session_state.get("_uso", ahora), ahora)
     if momento == sesion.CERRADA:
-        _salir("La sesión se cerró por tiempo (7 horas). Inicie sesión de nuevo.")
+        _salir(f"La sesión se cerró por tiempo ({sesion.HORAS} horas). Inicie sesión de nuevo.")
     st.session_state["_uso"] = ahora
     pendiente = st.session_state.pop("_cookie_pendiente", None)
     if pendiente:
         _cookie_oculta(sesion.script_guardar(pendiente, sesion.DURACION))
     if momento == sesion.AVISO:
-        st.warning("Ya pasaron 7 horas desde que entró. Termine lo que está haciendo, recargue la página "
+        st.warning(f"Ya pasaron {sesion.HORAS} horas desde que entró. Termine lo que está haciendo, recargue la página "
                    "e inicie sesión de nuevo.", icon=":material/schedule:")
-        if st.button("Iniciar sesión de nuevo", icon=":material/login:", key="sesion_7h"):
+        if st.button("Iniciar sesión de nuevo", icon=":material/login:", key="sesion_vencida"):
             _salir()
     ctx.rol = usuario.rol
     ctx.usuario = usuario.usuario

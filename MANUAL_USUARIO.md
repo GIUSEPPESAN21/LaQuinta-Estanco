@@ -118,4 +118,4 @@ Busque una venta, reenvíe el recibo o anúlela con el motivo (las unidades vuel
   todos los días de 11:00 a. m. a 10:00 p. m.; el número está también al final de la barra lateral.
 
 ## Sesión
-Si recarga la página, sigue adentro sin volver a escribir la clave. La sesión se cierra sola con más de 7 horas sin uso. Si la usan seguido, a las 7 horas sale un aviso para recargar la página e iniciar sesión de nuevo. Para cerrar antes, toque **Salir**.
+Si recarga la página, sigue adentro sin volver a escribir la clave. La sesión se cierra sola con más de 12 horas sin uso. Si la usan seguido, a las 12 horas sale un aviso para recargar la página e iniciar sesión de nuevo. Para cerrar antes, toque **Salir**.

@@ -1,16 +1,16 @@
-"""Sesión que sobrevive a recargar la página, con vencimiento a las 7 horas.
+"""Sesión que sobrevive a recargar la página, con vencimiento a las 12 horas.
 
 Al entrar se guarda en el navegador una *ficha* firmada (cookie). La ficha no lleva la clave: lleva
 el usuario, el perfil, una huella corta de la clave guardada y la hora de entrada, firmados con un
 secreto del servidor (HMAC-SHA256). Al recargar, la app lee la ficha y deja pasar solo si:
 
 - la firma es correcta (nadie la editó),
-- no han pasado 7 horas desde que entró ni 7 horas sin uso,
+- no han pasado 12 horas desde que entró ni 12 horas sin uso,
 - no se cerró la sesión con «Salir» (ficha anulada),
 - el usuario sigue activo, con el mismo perfil y la misma clave (si le cambian la clave, la ficha
   deja de servir).
 
-Si la usaron seguido y se cumplen las 7 horas, la app avisa que recargue e inicie sesión de nuevo.
+Si la usaron seguido y se cumplen las 12 horas, la app avisa que recargue e inicie sesión de nuevo.
 """
 from __future__ import annotations
 
@@ -24,11 +24,12 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 
 NOMBRE_COOKIE = "lq_sesion"
-DURACION = 7 * 3600  # segundos: máximo de la sesión y máximo sin uso
-GRACIA = 30 * 60  # después del aviso de las 7 horas, se cierra sola a la media hora
+HORAS = 12  # duración de la sesión; cambiar aquí (p. ej. a 10) cambia todo
+DURACION = HORAS * 3600  # segundos: máximo de la sesión y máximo sin uso
+GRACIA = 30 * 60  # después del aviso de las 12 horas, se cierra sola a la media hora
 
 VIGENTE = "vigente"
-AVISO = "aviso"  # cumplió 7 horas: se pide recargar e iniciar sesión
+AVISO = "aviso"  # cumplió 12 horas: se pide recargar e iniciar sesión
 CERRADA = "cerrada"
 
 
@@ -89,11 +90,11 @@ def leer(token: str | None, secreto: bytes) -> Ficha | None:
 
 
 def estado(inicio: int, ultimo_uso: int, ahora: int) -> str:
-    """vigente, aviso (cumplió 7 horas: recargar e iniciar sesión) o cerrada."""
+    """vigente, aviso (cumplió 12 horas: recargar e iniciar sesión) o cerrada."""
     if ahora < inicio - 300:  # reloj imposible: ficha del futuro
         return CERRADA
     if ahora - ultimo_uso > DURACION:
-        return CERRADA  # más de 7 horas sin uso
+        return CERRADA  # más de 12 horas sin uso
     if ahora - inicio >= DURACION + GRACIA:
         return CERRADA
     if ahora - inicio >= DURACION:
@@ -102,7 +103,7 @@ def estado(inicio: int, ultimo_uso: int, ahora: int) -> str:
 
 
 def segundos_restantes(ficha: Ficha, ahora: int) -> int:
-    """Vida que le queda a la cookie en el navegador (hasta cumplir las 7 horas)."""
+    """Vida que le queda a la cookie en el navegador (hasta cumplir las 12 horas)."""
     return max(0, ficha.inicio + DURACION - int(ahora))
 
 
@@ -125,7 +126,7 @@ class Anuladas:
 
 def validar(token: str | None, secreto: bytes, anuladas: Anuladas,
             clave_guardada: Callable[[Ficha], str | None], ahora: int) -> tuple[Ficha | None, bool]:
-    """Ficha válida para retomar la sesión al recargar, y si venció por las 7 horas.
+    """Ficha válida para retomar la sesión al recargar, y si venció por las 12 horas.
 
     ``clave_guardada`` devuelve la clave (en huella) que hoy tiene el usuario de la ficha, o None si
     ya no puede entrar (lo quitaron, lo desactivaron o le cambiaron el perfil).

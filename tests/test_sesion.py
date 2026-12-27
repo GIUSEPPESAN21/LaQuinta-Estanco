@@ -1,4 +1,4 @@
-"""Sesión que sobrevive a recargar: ficha firmada con vencimiento a las 7 horas."""
+"""Sesión que sobrevive a recargar: ficha firmada con vencimiento a las 12 horas."""
 from __future__ import annotations
 
 import json
@@ -59,11 +59,11 @@ def test_estado_vigente_dentro_de_las_7_horas():
 
 
 def test_mas_de_7_horas_sin_uso_cierra():
-    assert sesion.estado(T0, T0, T0 + 7 * 3600 + 1) == sesion.CERRADA
+    assert sesion.estado(T0, T0, T0 + 12 * 3600 + 1) == sesion.CERRADA
 
 
 def test_uso_seguido_a_las_7_horas_avisa_y_luego_cierra():
-    ahora = T0 + 7 * 3600
+    ahora = T0 + 12 * 3600
     assert sesion.estado(T0, ahora - 60, ahora) == sesion.AVISO
     assert sesion.estado(T0, ahora + 29 * 60, ahora + 29 * 60) == sesion.AVISO
     assert sesion.estado(T0, ahora + 30 * 60, ahora + 30 * 60) == sesion.CERRADA
@@ -75,8 +75,8 @@ def test_ficha_del_futuro_no_sirve():
 
 def test_cookie_dura_hasta_las_7_horas():
     f = _ficha()
-    assert sesion.segundos_restantes(f, T0) == 7 * 3600
-    assert sesion.segundos_restantes(f, T0 + 7 * 3600 + 5) == 0
+    assert sesion.segundos_restantes(f, T0) == 12 * 3600
+    assert sesion.segundos_restantes(f, T0 + 12 * 3600 + 5) == 0
 
 
 def test_salir_anula_la_ficha_aunque_el_navegador_la_guarde():
@@ -86,7 +86,7 @@ def test_salir_anula_la_ficha_aunque_el_navegador_la_guarde():
     anuladas.anular(f)
     assert anuladas.anulada(f, T0 + 60)
     assert not anuladas.anulada(otra, T0 + 60)
-    assert not anuladas.anulada(f, T0 + 8 * 3600)  # ya vencida: se olvida
+    assert not anuladas.anulada(f, T0 + sesion.DURACION + sesion.GRACIA + 60)  # ya vencida: se olvida
 
 
 def test_scripts_de_cookie():
@@ -123,4 +123,4 @@ def test_validar_rechaza_clave_cambiada_usuario_quitado_y_salir():
 
 def test_validar_avisa_cuando_vencio_por_las_7_horas():
     token = sesion.firmar(_ficha(), SECRETO)
-    assert _validar(token, ahora=T0 + 7 * 3600) == (None, True)
+    assert _validar(token, ahora=T0 + 12 * 3600) == (None, True)

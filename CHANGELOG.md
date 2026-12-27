@@ -1,5 +1,11 @@
 # Cambios
 
+## Sesión de 12 horas · 2026-12-27 (rama claude/sesion-12-horas, sin publicar)
+- La sesión ahora dura **12 horas** desde que se entra (antes 7) y se cierra sola con más de 12 horas sin uso.
+  Sigue sobreviviendo a recargar la página con la ficha firmada. Pedido de Joseph: que los usuarios no tengan que
+  iniciar sesión tan seguido. La duración es una sola constante, `core.sesion.HORAS`, y los avisos la leen de ahí.
+  «Salir», el cambio de clave, de perfil o desactivar al usuario siguen cerrando la sesión como antes.
+
 ## Fluidez, aviso «Cambio guardado» y escáner con la cámara · 2026-12-27 (rama claude/fluidez-y-guardado, sin publicar)
 - **Aviso «Cambio guardado»** cada vez que algo queda guardado: venta, entrada de mercancía, toma de inventario,
   precios, productos, códigos, caja, turnos, usuarios y ajustes. Lleva el detalle («Cambio guardado · Venta V-12
