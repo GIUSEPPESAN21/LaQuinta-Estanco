@@ -135,7 +135,7 @@ class GitHubBackend:
     def _url(self) -> str:
         return f"{GITHUB_API}/repos/{self.repo}/contents/{self.path}"
 
-    def _pedir(self, metodo: str, **kwargs) -> requests.Response:
+    def _pedir(self, metodo: str, url: str | None = None, **kwargs) -> requests.Response:
         """Llamada a GitHub con reintentos ante fallas pasajeras (red caída, 429, 5xx).
 
         Lo que no es pasajero (404, 401, 409...) vuelve de una vez para que quien llama decida.
@@ -145,7 +145,7 @@ class GitHubBackend:
             if intento:
                 self._dormir(_ESPERA_BASE * (2 ** (intento - 1)))
             try:
-                r = getattr(self._http, metodo.lower())(self._url(), timeout=_TIMEOUT, **kwargs)
+                r = getattr(self._http, metodo.lower())(url or self._url(), timeout=_TIMEOUT, **kwargs)
             except requests.RequestException as exc:
                 ultimo = exc
                 continue
@@ -155,11 +155,22 @@ class GitHubBackend:
             return r
         raise BaseNoDisponibleError(f"Sin conexión con GitHub: {ultimo}") from ultimo
 
+    def _exigir_repo_visible(self) -> None:
+        """GitHub también responde 404 cuando el token ya no ve el repositorio: eso no es una base nueva."""
+        r = self._pedir("GET", url=f"{GITHUB_API}/repos/{self.repo}",
+                        headers={**self._headers, "Accept": "application/vnd.github+json"})
+        if r.status_code != 200:
+            raise BaseNoDisponibleError(
+                f"El token no ve el repositorio de datos (GitHub respondió {r.status_code}). "
+                "Revisa GITHUB_TOKEN y GITHUB_REPO en los secrets."
+            )
+
     def sha_remoto(self) -> str | None:
         """Huella del archivo que hay hoy en la nube (None si no existe)."""
         r = self._pedir("GET", params={"ref": self.branch},
                         headers={**self._headers, "Accept": "application/vnd.github.object+json"})
         if r.status_code == 404:
+            self._exigir_repo_visible()
             return None
         if r.status_code != 200:
             raise BaseNoDisponibleError(f"GitHub respondió {r.status_code} al revisar la base.")
@@ -172,6 +183,7 @@ class GitHubBackend:
             headers={**self._headers, "Accept": "application/vnd.github.object+json"},
         )
         if r.status_code == 404:
+            self._exigir_repo_visible()
             return None, None
         if r.status_code in (401, 403):
             raise BaseNoDisponibleError(

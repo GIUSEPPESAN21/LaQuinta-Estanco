@@ -204,16 +204,15 @@ def _login_clave_unica(ctx, nombre: str) -> None:
     if not configurada:
         st.error("Falta APP_PASSWORD (o la lista USUARIOS) en los secrets de Streamlit. Ver DEPLOY.md.")
         st.stop()
-    fallidos = st.session_state.get("intentos_fallidos", 0)
-    if auth.bloqueado(fallidos):
-        st.error("Demasiados intentos fallidos. Cierre esta pestaña y vuelva a intentarlo más tarde.")
+    # El conteo es del servidor, no de la pestaña: recargar la página no da intentos nuevos.
+    if auth.usuario_bloqueado(auth.USUARIO_UNICO):
+        st.error("Demasiados intentos fallidos. Espere 15 minutos.")
         st.stop()
     with st.form("login"):
         clave = st.text_input("Clave", type="password")
         if st.form_submit_button("Entrar", type="primary", width="stretch"):
-            if auth.clave_valida(clave, configurada):
+            if auth.entrar_clave_unica(clave, configurada):
                 _entrar(ctx, auth.usuario_unico(nombre), clave_unica=True)
-            st.session_state["intentos_fallidos"] = fallidos + 1
             st.error("Clave incorrecta.")
 
 

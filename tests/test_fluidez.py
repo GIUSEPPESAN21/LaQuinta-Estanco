@@ -32,6 +32,8 @@ class _GitHub:
         self.puts = 0
 
     def get(self, url, params=None, headers=None, timeout=None):
+        if "/contents/" not in url:  # consulta del repositorio
+            return _Resp(200)
         if self.fallas_get:
             falla = self.fallas_get.pop(0)
             if isinstance(falla, Exception):

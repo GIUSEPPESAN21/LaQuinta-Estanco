@@ -241,6 +241,19 @@ def iniciar_sesion(directorio: Directorio, usuario: str, clave: str, ahora: floa
     return ResultadoAcceso(datos)
 
 
+def entrar_clave_unica(ingresada: str, configurada: str, ahora: float | None = None) -> bool:
+    """Clave única con el mismo bloqueo de 15 minutos de los usuarios (cuenta para todas las pestañas)."""
+    ahora = time.monotonic() if ahora is None else ahora
+    if usuario_bloqueado(USUARIO_UNICO, ahora):
+        return False
+    if not clave_valida(ingresada, configurada):
+        _registrar_fallo(USUARIO_UNICO, ahora)
+        return False
+    with _candado:
+        _fallos.pop(USUARIO_UNICO, None)
+    return True
+
+
 def usuario_unico(nombre_negocio: str = "") -> Usuario:
     """Quien entra con la clave única `APP_PASSWORD`: administrador."""
     return Usuario(usuario=USUARIO_UNICO, nombre=nombre_negocio or "Administrador", rol=ADMIN)

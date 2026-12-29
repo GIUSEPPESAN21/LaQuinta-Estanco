@@ -33,6 +33,8 @@ class _FakeHTTP:
 
     def get(self, url, params=None, headers=None, timeout=None):
         self.llamadas.append(("GET", headers))
+        if "/contents/" not in url:
+            return _Resp(200)
         if self.data is None:
             return _Resp(404)
         if "raw" in headers["Accept"]:
@@ -199,3 +201,27 @@ def test_hora_colombiana():
 
     assert hora_colombiana(datetime(2026, 12, 7, 20, 23, tzinfo=UTC)) == "07/12/2026 3:23 p. m."
     assert hora_colombiana(datetime(2026, 12, 7, 5, 5, tzinfo=UTC)) == "07/12/2026 12:05 a. m."
+
+
+def test_token_sin_acceso_no_abre_una_base_vacia():
+    """Un 404 porque el token perdió el permiso no es una base nueva."""
+
+    class _SinPermiso(_FakeHTTP):
+        def get(self, url, params=None, headers=None, timeout=None):
+            return _Resp(404)
+
+    with pytest.raises(BaseNoDisponibleError, match="no ve el repositorio"):
+        Store(GitHubBackend("org/db", "tok", session=_SinPermiso())).cargar()
+
+
+def test_clave_unica_se_bloquea_para_todas_las_pestanas():
+    from core import auth
+
+    auth.reiniciar_bloqueos()
+    try:
+        for i in range(auth.MAX_INTENTOS):
+            assert not auth.entrar_clave_unica("mala", "clave-buena", ahora=float(i))
+        assert not auth.entrar_clave_unica("clave-buena", "clave-buena", ahora=10.0)
+        assert auth.entrar_clave_unica("clave-buena", "clave-buena", ahora=10.0 + auth.BLOQUEO_SEGUNDOS)
+    finally:
+        auth.reiniciar_bloqueos()
