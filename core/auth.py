@@ -241,6 +241,7 @@ def iniciar_sesion(directorio: Directorio, usuario: str, clave: str, ahora: floa
     ahora = time.monotonic() if ahora is None else ahora
     usuario = normalizar_usuario(usuario)
     if usuario_bloqueado(usuario, ahora):
+        _freno_maestra.fallo()  # también cuenta: si no, daría intentos sin fin contra la maestra
         return ResultadoAcceso(None, "Demasiados intentos con este usuario. Espere 15 minutos.")
     registro = directorio.usuarios.get(usuario)
     if registro is None:
@@ -260,6 +261,7 @@ def entrar_clave_unica(ingresada: str, configurada: str, ahora: float | None = N
     """Clave única con el mismo bloqueo de 15 minutos de los usuarios (cuenta para todas las pestañas)."""
     ahora = time.monotonic() if ahora is None else ahora
     if usuario_bloqueado(USUARIO_UNICO, ahora):
+        _freno_maestra.fallo()
         return False
     if not clave_valida(ingresada, configurada):
         _registrar_fallo(USUARIO_UNICO, ahora)

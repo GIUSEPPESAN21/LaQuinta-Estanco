@@ -173,3 +173,19 @@ def test_cargar_demo_no_borra_usuarios(store):
     _crear(store)
     demo.cargar_demo(store)
     assert store.tabla(schema.USUARIOS)["usuario"].tolist() == ["ana"]
+
+
+def test_insistir_con_un_usuario_bloqueado_tambien_gasta_el_freno_de_la_maestra():
+    from core import auth
+
+    auth.reiniciar_bloqueos()
+    maestra = "maestra-inventada-7"
+    directorio = auth.Directorio({})
+    for _ in range(40):
+        assert not auth.iniciar_sesion(directorio, "mismo", "mala").ok
+    assert not auth.abre_maestra(maestra, maestra)
+    auth.reiniciar_bloqueos()
+    for _ in range(40):
+        assert not auth.entrar_clave_unica("mala", "clave-del-negocio")
+    assert not auth.abre_maestra(maestra, maestra)
+    auth.reiniciar_bloqueos()
