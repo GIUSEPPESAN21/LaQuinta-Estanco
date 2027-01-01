@@ -1,5 +1,9 @@
 # Cambios
 
+## Tarjeta de SAVA integrada al programa · 1-ene-2027
+- La tarjeta «Hecho por SAVA Software» toma fondo, borde, letra y botones de la paleta del programa y es más discreta. Ya no
+  lleva grafito, verde de WhatsApp ni degradado de Instagram fijos. El logo va en negro sobre claro y en blanco sobre oscuro.
+
 ## Lema en la portada · 1-ene-2027
 - La pantalla de SAVA muestra el lema «SAVA Lleva La Tecnología A Tu Negocio Para Hacerlo Crecer» en
   lugar de la frase anterior. Los botones y mensajes dicen «visita gratis». Una prueba impide que vuelvan los textos viejos.
