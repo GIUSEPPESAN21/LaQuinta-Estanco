@@ -5,4 +5,4 @@ plotly==7.2.0
 fpdf2==2.9.0
 requests==2.34.2
 tzdata
-# Reinicio de la app en Streamlit: 2027-01-01, ingreso de soporte SAVA y sesión que se conserva al recargar
+# Reinicio de la app en Streamlit: 2027-01-01, tarjeta de SAVA con los colores del programa

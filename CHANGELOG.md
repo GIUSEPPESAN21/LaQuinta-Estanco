@@ -1,5 +1,9 @@
 # Cambios
 
+## Tarjeta de SAVA integrada al programa · 1-ene-2027
+- La tarjeta «Hecho por SAVA Software» toma fondo, borde, letra y botones de la paleta del programa y es más discreta. Ya no
+  lleva grafito, verde de WhatsApp ni degradado de Instagram fijos. El logo va en negro sobre claro y en blanco sobre oscuro.
+
 ## La sesión se conserva al recargar · 2027-01-01
 - En la nube, al recargar la página se volvía a pedir la clave: Streamlit Community Cloud no le pasa la cookie a la app. Ahora
   la lee el navegador (`views/ficha_navegador.py`) y el servidor la valida con la misma firma. «Salir» la sigue anulando.
