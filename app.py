@@ -13,6 +13,7 @@ from views import (
     ajustes,
     caja,
     centro,
+    ficha_navegador,
     inicio,
     inventario,
     mis_ventas,
@@ -128,10 +129,7 @@ def _entrar(ctx, usuario: auth.Usuario, clave_unica: bool = False) -> None:
 
 def _restaurar(ctx, nombre: str) -> bool:
     """Al recargar la página: retoma la sesión con la ficha del navegador, si sigue siendo válida."""
-    try:
-        token = st.context.cookies.get(sesion.NOMBRE_COOKIE)
-    except Exception:  # noqa: BLE001 - sin contexto de navegador (pruebas)
-        return False
+    token = ficha_navegador.leer(sesion.NOMBRE_COOKIE)
     if not token:
         return False
     directorio = _directorio(ctx)
@@ -178,6 +176,8 @@ def _login(ctx, nombre: str) -> None:
             st.warning(aviso, icon=":material/schedule:")
         if st.session_state.pop("_borrar_cookie", False):
             _cookie_oculta(sesion.script_borrar())
+        else:
+            ficha_navegador.pedir(sesion.NOMBRE_COOKIE)
         directorio = _directorio(ctx)
         if directorio.activo:
             _login_usuarios(ctx, directorio)
