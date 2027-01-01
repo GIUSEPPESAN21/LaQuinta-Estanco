@@ -122,7 +122,7 @@ def render(negocio: str, logo_sava: Path, acento: str = _AZUL_SAVA) -> None:
 
     partes.append("<h2>Tres planes, según el tamaño de su negocio</h2>"
                   f"<div class='sv-intro'>Su negocio tiene <b>{escape(actual)}</b>. <b>Basic</b> trae lo esencial, "
-                  "<b>Stock</b> suma su marca y el análisis del negocio, y la <b>Licencia</b> lo incluye todo. "
+                  "<b>Stock</b> suma el análisis del negocio y lo que se hace a la medida, y la <b>Licencia</b> lo incluye todo. "
                   "Si su negocio crece, pasa al siguiente plan sin perder la información.</div>")
     tarjetas = []
     for indice, plan in enumerate(sava.PLANES):

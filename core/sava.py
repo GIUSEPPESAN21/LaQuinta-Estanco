@@ -46,7 +46,7 @@ INSTAGRAM_DM = "https://ig.me/m/savasoftware"
 TIKTOK_USUARIO = "sava_soft"
 TIKTOK = "https://www.tiktok.com/@sava_soft"
 LINKEDIN = "https://www.linkedin.com/company/savasoftware/"
-YOUTUBE = "https://www.youtube.com/@Giuseppe_san"
+YOUTUBE = "https://www.youtube.com/@savasoftware"
 GITHUB = "https://github.com/GIUSEPPESAN21"
 
 REDES: list[tuple[str, str]] = [
@@ -77,11 +77,11 @@ SERVICIOS: tuple[Servicio, ...] = (
         "Hola SAVA, quiero saber cómo funciona SAVA Stock para mi negocio. Mi negocio y ciudad: ",
     ),
     Servicio(
-        "SAVA NFC", "Más seguidores y reseñas",
-        "Tus clientes acercan el celular y llegan a tus redes o a dejarte una reseña.",
-        ("Una placa para tu mostrador o tus mesas", "Abre tu Instagram, WhatsApp o reseñas de Google",
-         "Funciona sin apps: solo acercar el celular", "La programamos con tu enlace"),
-        "Hola SAVA, quiero saber cómo funcionan las etiquetas SAVA NFC para mi negocio. Mi negocio y ciudad: ",
+        "SAVA NFC", "Tu página web con pago",
+        "Tus clientes acercan el celular al chip y se abre tu página, con tu llave Bre-B para pagarte.",
+        ("Un chip para tu mostrador o tus mesas", "Página web con tu logo, tu pago Bre-B y tus redes",
+         "Funciona sin apps: solo acercar el celular", "Te lo entregamos programado"),
+        "Hola SAVA, quiero saber cómo funciona el chip SAVA NFC para mi negocio. Mi negocio y ciudad: ",
     ),
     Servicio(
         "SAVA Setup", "Instalación y capacitación",
@@ -115,14 +115,14 @@ PLANES: tuple[Plan, ...] = (
         "SAVA Basic", "Lo esencial",
         "Negocios pequeños que quieren dejar el cuaderno y ordenar inventario y ventas hoy mismo.",
         "Suscripción con SAVA Care por 6 meses",
-        ("Programa estándar, igual para todos", "Vender con lector de código de barras",
+        ("Programa estándar con el color y el logo de su negocio", "Vender con lector de código de barras",
          "Inventario con alertas y pedido sugerido", "Cuadre de caja e informe en PDF", "Un acceso con clave"),
     ),
     Plan(
         "SAVA Stock", "El más elegido",
-        "Negocios de hasta 10 personas que quieren su marca y entender sus números.",
+        "Negocios de hasta 10 personas que quieren entender sus números.",
         "Suscripción en 1 o 2 pagos, con SAVA Care por 6 meses",
-        ("Todo lo de Basic, con su logo y colores", "Centro de inventario: cuántos días le alcanza cada producto",
+        ("Todo lo de Basic", "Centro de inventario: cuántos días le alcanza cada producto",
          "Kardex, toma de inventario y precios por categoría", "Resumen del negocio con IA",
          "Comparativo, análisis A-B-C y productos quietos", "Pedido al proveedor listo para WhatsApp",
          "Catálogo, campos y flujos a la medida", "Ventas en Excel, producto por producto"),
@@ -134,7 +134,7 @@ PLANES: tuple[Plan, ...] = (
         ("Todo lo de Stock, de uso permanente", "Usuarios por rol con clave propia y trazabilidad",
          "Devoluciones, cambios y cierre de mes archivado", "Etiquetas de precio con código de barras",
          "Instalación y capacitación de hasta 10 personas", "12 meses de SAVA Care y refuerzo a los 30 días",
-         "Informe de procesos de ingeniería industrial", "2 etiquetas SAVA NFC"),
+         "Informe de procesos de ingeniería industrial", "2 chips SAVA NFC"),
     ),
 )
 
@@ -143,7 +143,7 @@ COMPARATIVO: tuple[tuple[str, str, str, str], ...] = (
     ("Vender, inventario, cuadre de caja e historial", "si", "si", "si"),
     ("Lector de código de barras y alertas de stock", "si", "si", "si"),
     ("Informe en PDF y pedido sugerido", "si", "si", "si"),
-    ("Marca propia del negocio (logo y colores)", "no", "si", "si"),
+    ("Color y logo de su negocio", "si", "si", "si"),
     ("Catálogo, campos y flujos a la medida", "no", "si", "si"),
     ("Resumen del negocio con IA", "no", "si", "si"),
     ("Comparativo contra el periodo anterior", "no", "si", "si"),
@@ -163,7 +163,7 @@ COMPARATIVO: tuple[tuple[str, str, str, str], ...] = (
     ("Soporte y mejoras (SAVA Care)", "6 meses", "6 meses", "12 meses"),
     ("Refuerzo de capacitación a los 30 días", "no", "no", "si"),
     ("Informe de procesos de ingeniería industrial", "no", "no", "si"),
-    ("Etiquetas SAVA NFC", "Aparte", "Aparte", "2 incluidas"),
+    ("Chip SAVA NFC", "Aparte", "Aparte", "2 incluidos"),
     ("Tamaño del equipo", "Pequeño", "Hasta 10 personas", "Más de 10 personas"),
 )
 
@@ -222,7 +222,7 @@ def enlace_cotizacion(plan: str = "SAVA Basic") -> str:
 def pie_promocional() -> str:
     """Línea corta de promoción para el final de cada pantalla."""
     return (f"Programa hecho por {EMPRESA} en {ZONA}. "
-            "Inventario, ventas, etiquetas NFC para reseñas y seguidores, instalación y soporte.")
+            "Inventario, ventas, chip NFC con página de pago, instalación y soporte.")
 
 
 def enlace_diagnostico() -> str:
