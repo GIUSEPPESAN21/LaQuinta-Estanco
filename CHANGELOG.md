@@ -4,17 +4,22 @@
 - La tarjeta «Hecho por SAVA Software» toma fondo, borde, letra y botones de la paleta del programa y es más discreta. Ya no
   lleva grafito, verde de WhatsApp ni degradado de Instagram fijos. El logo va en negro sobre claro y en blanco sobre oscuro.
 
+## Datos de SAVA al día · 2027-01-01
+- TikTok (@sava_soft) y YouTube (@savasoftware) llevan a las cuentas vigentes.
+- SAVA NFC se presenta como chip con página web y pago Bre-B, sin reseñas de Google.
+- Los planes dicen lo mismo en todos los programas: el color y el logo del negocio también vienen en Basic.
+
 ## Lema en la portada · 1-ene-2027
 - La pantalla de SAVA muestra el lema «SAVA Lleva La Tecnología A Tu Negocio Para Hacerlo Crecer» en
   lugar de la frase anterior. Los botones y mensajes dicen «visita gratis». Una prueba impide que vuelvan los textos viejos.
 
-## Sesión de 12 horas · 2026-12-27 (rama claude/sesion-12-horas, sin publicar)
+## Sesión de 12 horas · 2026-12-27
 - La sesión ahora dura **12 horas** desde que se entra (antes 7) y se cierra sola con más de 12 horas sin uso.
   Sigue sobreviviendo a recargar la página con la ficha firmada. Pedido de Joseph: que los usuarios no tengan que
   iniciar sesión tan seguido. La duración es una sola constante, `core.sesion.HORAS`, y los avisos la leen de ahí.
   «Salir», el cambio de clave, de perfil o desactivar al usuario siguen cerrando la sesión como antes.
 
-## Fluidez, aviso «Cambio guardado» y escáner con la cámara · 2026-12-27 (rama claude/fluidez-y-guardado, sin publicar)
+## Fluidez, aviso «Cambio guardado» y escáner con la cámara · 2026-12-27
 - **Aviso «Cambio guardado»** cada vez que algo queda guardado: venta, entrada de mercancía, toma de inventario,
   precios, productos, códigos, caja, turnos, usuarios y ajustes. Lleva el detalle («Cambio guardado · Venta V-12
   por $ 18.500»). Se muestra aunque la pantalla se recargue justo al guardar. Si se cae internet aparece «Sin
