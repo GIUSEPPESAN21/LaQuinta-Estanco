@@ -427,3 +427,24 @@ def test_la_frase_vieja_no_vuelve():
             texto = archivo.read_text(encoding="utf-8").lower()
             assert "bajo control" not in texto, archivo.name
             assert "diagnóstico gratis" not in texto and "mi diagnóstico" not in texto, archivo.name
+
+
+def test_clave_maestra_abre_y_queda_en_la_bitacora():
+    from core import auth, schema
+
+    maestra = "maestra-inventada-7"
+    usuarios = {"dueno": {"nombre": "Dueño", "rol": "admin", "clave": auth.hash_clave("dueno-2026", iteraciones=1_000)}}
+    for secretos in ({"APP_PASSWORD": "clave-del-negocio"}, {"USUARIOS": usuarios}):
+        at = AppTest.from_file(APP, default_timeout=90)
+        for k, v in {**secretos, "MASTER_PASSWORD": maestra}.items():
+            at.secrets[k] = v
+        at.run()
+        assert not any("maestra" in str(e.value).lower() for e in [*at.markdown, *at.caption, *at.info])
+        _entrar(at, "sava", "maestra-inventada-8")
+        assert at.error
+        _entrar(at, "sava", maestra)
+        assert at.session_state["usuario"].rol == "admin"
+        assert at.session_state["_soporte"] and "_ficha" not in at.session_state
+    from views.contexto import obtener_ctx
+
+    assert "Ingreso de soporte SAVA" in set(obtener_ctx().store.tabla(schema.BITACORA)["accion"])

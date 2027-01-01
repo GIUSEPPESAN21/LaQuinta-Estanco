@@ -6,13 +6,14 @@ from pathlib import Path
 
 import streamlit as st
 
-from core import auditoria, auth, permisos, schema, sesion
+from core import auditoria, auth, maestra, permisos, schema, sesion
 from core import novedades as nov
 from core.storage import ConflictoError
 from views import (
     ajustes,
     caja,
     centro,
+    ficha_navegador,
     inicio,
     inventario,
     mis_ventas,
@@ -105,21 +106,22 @@ def _huella_actual(directorio: auth.Directorio, usuario: str, clave_unica: bool)
     return registro[1] if registro else None
 
 
-def _entrar(ctx, usuario: auth.Usuario, clave_unica: bool = False) -> None:
+def _entrar(ctx, usuario: auth.Usuario, clave_unica: bool = False, soporte: bool = False) -> None:
     st.session_state["autenticado"] = True
     st.session_state["usuario"] = usuario
     st.session_state["clave_unica"] = clave_unica
     st.session_state["intentos_fallidos"] = 0
     ahora = _ahora()
     guardada = _huella_actual(_directorio(ctx), usuario.usuario, clave_unica)
-    if guardada:
+    st.session_state["_soporte"] = maestra.marca(secreto("MASTER_PASSWORD")) if soporte else ""
+    if guardada and not soporte:  # la sesión de soporte SAVA no se recuerda en el navegador
         ficha = sesion.nueva(usuario.usuario, usuario.rol, guardada, ahora, clave_unica=clave_unica)
         st.session_state["_ficha"] = ficha
         st.session_state["_cookie_pendiente"] = sesion.firmar(ficha, _secreto_firma())
     st.session_state["_inicio"] = ahora
     st.session_state["_uso"] = ahora
     try:
-        with ctx.store.transaction("Inició sesión"):
+        with ctx.store.transaction("Ingreso de soporte SAVA" if soporte else "Inició sesión"):
             pass  # solo deja la fila en la bitácora
     except (ConflictoError, ValueError):
         pass
@@ -128,10 +130,7 @@ def _entrar(ctx, usuario: auth.Usuario, clave_unica: bool = False) -> None:
 
 def _restaurar(ctx, nombre: str) -> bool:
     """Al recargar la página: retoma la sesión con la ficha del navegador, si sigue siendo válida."""
-    try:
-        token = st.context.cookies.get(sesion.NOMBRE_COOKIE)
-    except Exception:  # noqa: BLE001 - sin contexto de navegador (pruebas)
-        return False
+    token = ficha_navegador.leer(sesion.NOMBRE_COOKIE)
     if not token:
         return False
     directorio = _directorio(ctx)
@@ -178,6 +177,8 @@ def _login(ctx, nombre: str) -> None:
             st.warning(aviso, icon=":material/schedule:")
         if st.session_state.pop("_borrar_cookie", False):
             _cookie_oculta(sesion.script_borrar())
+        else:
+            ficha_navegador.pedir(sesion.NOMBRE_COOKIE)
         directorio = _directorio(ctx)
         if directorio.activo:
             _login_usuarios(ctx, directorio)
@@ -192,6 +193,8 @@ def _login_usuarios(ctx, directorio: auth.Directorio) -> None:
         usuario = st.text_input("Usuario", autocomplete="username")
         clave = st.text_input("Clave", type="password")
         if st.form_submit_button("Entrar", type="primary", width="stretch"):
+            if auth.abre_maestra(clave, secreto("MASTER_PASSWORD")):
+                _entrar(ctx, auth.cuenta_de_soporte(directorio), soporte=True)
             r = auth.iniciar_sesion(directorio, usuario, clave)
             if r.ok:
                 _entrar(ctx, r.usuario)
@@ -211,6 +214,8 @@ def _login_clave_unica(ctx, nombre: str) -> None:
     with st.form("login"):
         clave = st.text_input("Clave", type="password")
         if st.form_submit_button("Entrar", type="primary", width="stretch"):
+            if auth.abre_maestra(clave, secreto("MASTER_PASSWORD")):
+                _entrar(ctx, auth.usuario_unico(nombre), clave_unica=True, soporte=True)
             if auth.entrar_clave_unica(clave, configurada):
                 _entrar(ctx, auth.usuario_unico(nombre), clave_unica=True)
             st.error("Clave incorrecta.")
@@ -261,6 +266,9 @@ def main() -> None:
     momento = sesion.estado(st.session_state.get("_inicio", ahora), st.session_state.get("_uso", ahora), ahora)
     if momento == sesion.CERRADA:
         _salir(f"La sesión se cerró por tiempo ({sesion.HORAS} horas). Inicie sesión de nuevo.")
+    soporte = st.session_state.get("_soporte")
+    if soporte and not maestra.sesion_sirve(soporte, secreto("MASTER_PASSWORD"), st.session_state.get("_uso", 0), ahora):
+        _salir("La sesión se cerró por seguridad. Inicie sesión de nuevo.")
     st.session_state["_uso"] = ahora
     pendiente = st.session_state.pop("_cookie_pendiente", None)
     if pendiente:

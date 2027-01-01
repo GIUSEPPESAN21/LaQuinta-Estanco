@@ -28,6 +28,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 
+from core import maestra as clave_maestra
 from core.permisos import ADMIN, MAESTRO, ROLES, ROLES_DEL_PROGRAMA
 
 MAX_INTENTOS = 5
@@ -173,6 +174,7 @@ def combinar(directorio: Directorio, filas: Iterable[Mapping]) -> Directorio:
 
 # Bloqueo por usuario (sobrevive a cerrar la pestaña; dura mientras el servidor esté encendido).
 _candado = threading.Lock()
+_freno_maestra = clave_maestra.Freno()
 _fallos: dict[str, list[float]] = {}
 _bloqueado_hasta: dict[str, float] = {}
 
@@ -197,6 +199,7 @@ def usuario_bloqueado(usuario: str, ahora: float | None = None) -> bool:
 
 
 def _registrar_fallo(usuario: str, ahora: float) -> None:
+    _freno_maestra.fallo()
     with _candado:
         recientes = [t for t in _fallos.get(usuario, []) if ahora - t < BLOQUEO_SEGUNDOS] + [ahora]
         _fallos[usuario] = recientes
@@ -209,6 +212,7 @@ def reiniciar_bloqueos() -> None:
     with _candado:
         _fallos.clear()
         _bloqueado_hasta.clear()
+    _freno_maestra.reiniciar()
 
 
 @dataclass(frozen=True)
@@ -221,11 +225,23 @@ class ResultadoAcceso:
         return self.usuario is not None
 
 
+def abre_maestra(ingresada: str, maestra: str) -> bool:
+    """¿Es la clave maestra de SAVA? Deja de abrir un rato si hubo demasiados fallos en el servidor."""
+    return _freno_maestra.abierto() and clave_maestra.coincide(ingresada, maestra)
+
+
+def cuenta_de_soporte(directorio: Directorio) -> Usuario | None:
+    """La cuenta con la que entra SAVA: el maestro o, si no hay, el primer administrador."""
+    usuarios = [u for u, _ in directorio.usuarios.values()]
+    return next((u for rol in (MAESTRO, ADMIN) for u in usuarios if u.rol == rol), None)
+
+
 def iniciar_sesion(directorio: Directorio, usuario: str, clave: str, ahora: float | None = None) -> ResultadoAcceso:
     """Valida usuario y clave. Mensaje genérico y tiempo parejo: no revela si el usuario existe."""
     ahora = time.monotonic() if ahora is None else ahora
     usuario = normalizar_usuario(usuario)
     if usuario_bloqueado(usuario, ahora):
+        _freno_maestra.fallo()  # también cuenta: si no, daría intentos sin fin contra la maestra
         return ResultadoAcceso(None, "Demasiados intentos con este usuario. Espere 15 minutos.")
     registro = directorio.usuarios.get(usuario)
     if registro is None:
@@ -245,6 +261,7 @@ def entrar_clave_unica(ingresada: str, configurada: str, ahora: float | None = N
     """Clave única con el mismo bloqueo de 15 minutos de los usuarios (cuenta para todas las pestañas)."""
     ahora = time.monotonic() if ahora is None else ahora
     if usuario_bloqueado(USUARIO_UNICO, ahora):
+        _freno_maestra.fallo()
         return False
     if not clave_valida(ingresada, configurada):
         _registrar_fallo(USUARIO_UNICO, ahora)
