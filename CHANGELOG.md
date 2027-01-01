@@ -1,5 +1,9 @@
 # Cambios
 
+## La sesión se conserva al recargar · 2027-01-01
+- En la nube, al recargar la página se volvía a pedir la clave: Streamlit Community Cloud no le pasa la cookie a la app. Ahora
+  la lee el navegador (`views/ficha_navegador.py`) y el servidor la valida con la misma firma. «Salir» la sigue anulando.
+
 ## Datos de SAVA al día · 2027-01-01
 - TikTok (@sava_soft) y YouTube (@savasoftware) llevan a las cuentas vigentes.
 - SAVA NFC se presenta como chip con página web y pago Bre-B, sin reseñas de Google.
