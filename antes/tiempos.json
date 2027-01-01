@@ -1,0 +1,76 @@
+{
+  "celular": {
+    "entrada": {
+      "abrir_hasta_clave": 0.24,
+      "entrar_hasta_pantalla": 0.05
+    },
+    "hoy": {
+      "abrir_pantalla": 0.43
+    },
+    "vender": {
+      "abrir_pantalla": 0.4,
+      "agregar_producto": 0.24,
+      "cobrar": 0.88,
+      "boton_enviar_imagen": true
+    },
+    "turno": {
+      "abrir_pantalla": 0.46
+    },
+    "inventario": {
+      "abrir_pantalla": 0.52
+    },
+    "ventas": {
+      "abrir_pantalla": 0.42
+    },
+    "caja": {
+      "abrir_pantalla": 0.52
+    },
+    "reportes": {
+      "abrir_pantalla": 0.42
+    },
+    "centro": {
+      "abrir_pantalla": 0.48
+    },
+    "recargar": {
+      "sigue_adentro": true,
+      "segundos": 1.66
+    }
+  },
+  "computador": {
+    "entrada": {
+      "abrir_hasta_clave": 0.24,
+      "entrar_hasta_pantalla": 0.06
+    },
+    "hoy": {
+      "abrir_pantalla": 0.05
+    },
+    "vender": {
+      "abrir_pantalla": 0.08,
+      "agregar_producto": 0.33,
+      "cobrar": 0.84,
+      "boton_enviar_imagen": true
+    },
+    "turno": {
+      "abrir_pantalla": 0.15
+    },
+    "inventario": {
+      "abrir_pantalla": 0.08
+    },
+    "ventas": {
+      "abrir_pantalla": 0.19
+    },
+    "caja": {
+      "abrir_pantalla": 0.2
+    },
+    "reportes": {
+      "abrir_pantalla": 0.07
+    },
+    "centro": {
+      "abrir_pantalla": 0.16
+    },
+    "recargar": {
+      "sigue_adentro": true,
+      "segundos": 1.78
+    }
+  }
+}
