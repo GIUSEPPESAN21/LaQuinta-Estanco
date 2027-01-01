@@ -415,3 +415,15 @@ def test_marca_sava_tarjeta():
     lateral = marca.bloque_html(lateral=True, derechos=True)
     assert "svm-lateral" in lateral and sava.DERECHOS in lateral
     assert "IA para pymes" not in pie + marca.CSS  # el lema viejo no vuelve
+
+
+def test_la_frase_vieja_no_vuelve():
+    """Pedido de Joseph (1-ene-2027): en todas las pantallas va el lema, y se dice «visita gratis»."""
+    from pathlib import Path
+
+    raiz = Path(__file__).resolve().parents[1]
+    for carpeta in ("core", "views"):
+        for archivo in (raiz / carpeta).glob("*.py"):
+            texto = archivo.read_text(encoding="utf-8").lower()
+            assert "bajo control" not in texto, archivo.name
+            assert "diagnóstico gratis" not in texto and "mi diagnóstico" not in texto, archivo.name

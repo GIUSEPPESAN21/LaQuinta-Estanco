@@ -1,5 +1,9 @@
 # Cambios
 
+## Lema en la portada · 1-ene-2027
+- La pantalla de SAVA muestra el lema «SAVA Lleva La Tecnología A Tu Negocio Para Hacerlo Crecer» en
+  lugar de la frase anterior. Los botones y mensajes dicen «visita gratis». Una prueba impide que vuelvan los textos viejos.
+
 ## Sesión de 12 horas · 2026-12-27 (rama claude/sesion-12-horas, sin publicar)
 - La sesión ahora dura **12 horas** desde que se entra (antes 7) y se cierra sola con más de 12 horas sin uso.
   Sigue sobreviviendo a recargar la página con la ficha firmada. Pedido de Joseph: que los usuarios no tengan que
