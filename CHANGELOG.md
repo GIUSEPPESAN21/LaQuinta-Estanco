@@ -5,12 +5,11 @@
 - SAVA NFC se presenta como chip con página web y pago Bre-B, sin reseñas de Google.
 - Los planes dicen lo mismo en todos los programas: el color y el logo del negocio también vienen en Basic.
 
-## Sesión de 12 horas · 2026-12-27
 ## Lema en la portada · 1-ene-2027
 - La pantalla de SAVA muestra el lema «SAVA Lleva La Tecnología A Tu Negocio Para Hacerlo Crecer» en
   lugar de la frase anterior. Los botones y mensajes dicen «visita gratis». Una prueba impide que vuelvan los textos viejos.
 
-## Sesión de 12 horas · 2026-12-27 (rama claude/sesion-12-horas, sin publicar)
+## Sesión de 12 horas · 2026-12-27
 - La sesión ahora dura **12 horas** desde que se entra (antes 7) y se cierra sola con más de 12 horas sin uso.
   Sigue sobreviviendo a recargar la página con la ficha firmada. Pedido de Joseph: que los usuarios no tengan que
   iniciar sesión tan seguido. La duración es una sola constante, `core.sesion.HORAS`, y los avisos la leen de ahí.
